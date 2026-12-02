@@ -793,6 +793,8 @@ function toISO(v){
 /* 업체 이름 앞뒤에 붙은 기호(■ ★ ◆ ※ ▶ ○ ● □ … 어떤 기호든)는 등록할 때 모두 뗍니다. 이름 안의 글자·숫자·괄호 — (주) · ㈜ · (YK프리존) 같은 것은 그대로 둡니다 */
 function stripMarks(s){
   let t = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+  /* '휴' 표시는 이름이 아니라서 뗍니다: (휴) · （휴） · [휴] · (휴면) · (휴업) · <휴> 와, 이름 앞뒤에 구분 글자와 함께 붙은 '휴 ' '휴_' '휴)' */
+  t = t.replace(/[(（\[［【<]\s*휴\s*(?:면|업)?\s*[)）\]］】>]/g, " ").replace(/^[^\p{L}\p{N}]*휴(?:면|업)?(?=[\s_\-·.)\]\}])[\s_\-·.)\]\}]*/u, "").replace(/[\s_\-·(\[]+휴(?:면|업)?[^\p{L}\p{N}]*$/u, "").replace(/\s+/g, " ").trim();
   t = t.replace(/^[^\p{L}\p{N}(\[（【\u3200-\u32FF]+/u, "").replace(/[^\p{L}\p{N})\]）】\u3200-\u32FF]+$/u, "");
   return t.trim();
 }
@@ -890,7 +892,7 @@ function extractFromRows(rows, fileName, maskStyle, withSub, sheetName){
     const cust = String(r[C.cust] == null ? "" : r[C.cust]).trim();
     if ((!cust && !kind) || /^(합계|소계|총합계|공급가액|부가세|원천세|부가세포함)$/.test(kind.replace(/\s/g, ""))) continue;   /* 고객명·정산종류가 없는 줄(합계 영역·하위 제목·빈 줄)은 정산 줄이 아님 */
     const amt = toNum(r[C.amt]);
-    if (isDormant(r[C.partner])){ const nm = stripMarks(r[C.partner]), d = dormant.get(nm) || { name: nm, claw: 0, normal: 0, sum: 0 }, a = isFinite(amt) ? amt : 0; if (a < 0) d.claw++; else d.normal++; d.sum += a; dormant.set(nm, d); binfo[bi].dormant++; continue; }
+    if (isDormant(r[C.partner])){ const nm = stripMarks(r[C.partner]), d = dormant.get(nm) || { name: nm, raw: String(r[C.partner]).trim(), claw: 0, normal: 0, sum: 0 }, a = isFinite(amt) ? amt : 0; if (a < 0) d.claw++; else d.normal++; d.sum += a; dormant.set(nm, d); }
     cand++;
     const partner = stripMarks(r[C.partner]);
     if (partner && /^[\d.,:\s-]+$/.test(partner)){ numericSkip++; if (!firstNumeric) firstNumeric = partner; binfo[bi].skipped++; skipped.push({ p: "", m: "번호 " + (r[C.no] == null ? "?" : r[C.no]) + ": 업체 칸에 숫자('" + partner + "')가 있어 제외했습니다. (이 줄의 열 배치가 제목 줄과 다를 수 있어요)" }); continue; }
@@ -982,13 +984,16 @@ function computeRows(statements, lines, actions, taxRows, todayISO, normalLines)
    앞 정산서에 남은 돌려받을 돈(처리 기록 반영 후)은 다음 정산서로 넘어가고, 그 정산서의 환수금에 더해져 일반 정산금에서 먼저 빠집니다(상계).
    넘어간 정산서는 '이월됨'이 되고, 넘어간 금액이 정리되면 함께 완료돼요. 경과일은 가장 오래된 미해결 정산서의 정산일부터 셉니다. */
 function applyChain(rows, todayISO){
-  const by = new Map();
-  rows.forEach(r => { if (!by.has(r.partner)) by.set(r.partner, []); by.get(r.partner).push(r); });
+  const by = new Map(), branchP = new Set(), all = r => (r.lines || []).concat(r.nlines || []);
+  rows.forEach(r => { if (all(r).some(l => agentIsBranch(l, r.partner))) branchP.add(r.partner); });
+  /* 지점 표기가 있는 업체(예: 옆커폰)는 지점(유치자)마다 이월을 따로 이어요. 그 밖의 업체는 업체 하나로 이어요. */
+  const keyOf = r => { if (!branchP.has(r.partner)) return r.partner; const bs = Array.from(new Set(all(r).map(l => agentLabel(l, r.partner)).filter(Boolean))).sort(); r.chain_branch = bs.join("·") || "(지점 없음)"; return r.partner + "|" + r.chain_branch; };
+  rows.forEach(r => { const k = keyOf(r); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
   by.forEach(list => {
     list.sort((a, b) => a.settle_date < b.settle_date ? -1 : a.settle_date > b.settle_date ? 1 : (a.id || 0) - (b.id || 0));
-    let prevU = 0, prevOrigin = null, seg = [];
+    let prevU = 0, prevOrigin = null, seg = [], items = [];
     list.forEach((r, i) => {
-      const own = r.claw_sum - r.normal_sum, cin = prevU, total = cin + own, carry = Math.max(0, total);
+      const inItems = items.map(x => Object.assign({}, x)), own = r.claw_sum - r.normal_sum, cin = prevU, total = cin + own, carry = Math.max(0, total);
       const remIn = cin > 0 ? (own >= 0 ? cin : Math.max(0, cin + own)) : 0, un0 = Math.max(0, carry - r.ded - r.pay), hasNext = i < list.length - 1;
       const origin = un0 > 0 ? (remIn > 0 ? prevOrigin : r.settle_date) : null;
       /* 가장 오래된 정산서가 지급건(일반 정산금이 더 큼)이어도 사유가 있어 나가지 않은 건으로 보고, 그 금액을 지급 보류로 다음 정산서에 합산 */
@@ -1001,6 +1006,7 @@ function applyChain(rows, todayISO){
         if (un0 === 0 && seg.length){ const paid = seg.reduce((t, x) => t + x.ded + x.pay, 0) + r.ded + r.pay; seg.forEach(x => { x.status = paid > 0 ? "회수완료" : "상계완료"; x.moved_out = 0; x.moved_credit = 0; x.chain_done = true; }); }
         if (un0 === 0) seg = [];
       }
+      { const q = inItems.map(x => Object.assign({}, x)); if (own > 0) q.push({ d: r.settle_date, amt: own, who: Array.from(new Set((r.lines || []).map(l => agentLabel(l, r.partner)).filter(Boolean))).join("·") }); let cut = (own < 0 ? -own : 0) + r.ded + r.pay; for (let k = 0; k < q.length && cut > 0; k++){ const t = Math.min(q[k].amt, cut); q[k].amt -= t; cut -= t; } items = hold > 0 ? [] : q.filter(x => x.amt > 0); r.carry_src = inItems; }
       prevU = hasNext ? (un0 > 0 ? un0 : (hold > 0 ? -hold : 0)) : 0; prevOrigin = un0 > 0 ? origin : null;
     });
   });
@@ -1046,7 +1052,7 @@ function extractSubNos(rows, fileName, maskStyle){
   const RC = resolveBlocks(rows), groups = new Map();
   for (let ri = 0; ri < rows.length; ri++){
     const r = rows[ri], C = RC.rowCols[ri];
-    if (!r || !C || isDormant(r[C.partner])) continue;
+    if (!r || !C) continue;
     const cust = String(r[C.cust] == null ? "" : r[C.cust]).trim(), kind = C.kind == null ? "" : String(r[C.kind] == null ? "" : r[C.kind]).trim(); if (!cust && !kind) continue;
     const partner = stripMarks(r[C.partner]), settle = toISO(r[C.settle]), amt = toNum(r[C.amt]);
     if (!partner || /^[\d.,:\s-]+$/.test(partner) || !settle || !isFinite(amt) || !(amt < 0)) continue;   /* 환수 = 정산금액이 음수인 줄 */
@@ -1510,7 +1516,7 @@ async function reload(){
   if (d.retention) S.retention = Object.assign({}, S.retention, d.retention); S.giftArchive = d.giftArchive || []; S.retLog = d.retLog || [];
   S.rawFlags = { normal: !!S.normalOK, subvault: !!S.subServerOK, phone: !!S.phoneOK, legal: !!S.legalOK }; if (S.mode === "live") applyScopeFromRetention();
   S.normalOK = S.normalOK && S.scope.normal; S.subServerOK = S.subServerOK && S.scope.subvault; S.phoneOK = S.phoneOK && S.scope.phone; S.legalOK = S.legalOK && S.scope.legal;
-  S.rows = computeRows(S.statements, S.lines, S.actions, S.taxRows, todayISO(), S.normalLines).filter(r => !isDormant(r.partner));
+  S.rows = computeRows(S.statements, S.lines, S.actions, S.taxRows, todayISO(), S.normalLines);
 }
 
 /* =====================================================================
@@ -1963,7 +1969,7 @@ function vUpload(){
     '<div class="drop" id="drop">정산내역서 엑셀 파일(.xlsx)을 여기에 끌어다 놓거나 눌러서 선택하세요<br><span class="muted small">여러 파일을 한 번에 올릴 수 있어요</span><input type="file" id="file" multiple accept=".xlsx,.xls" style="display:none"></div>' +
     (S.subServerOK && can.manage() ? '<label class="keepsub"><input type="checkbox" id="keepsub"' + (S.keepSub ? " checked" : "") + '> <span><b>가입번호도 함께 보관하기</b><br><span class="muted small">서버의 보관함에 따로 저장돼요. 화면에는 표시하지 않고, 관리자만 업체조회의 엑셀로 꺼낼 수 있어요. 가져올 때마다 조회 기록이 남아요.</span></span></label>' : "") + wmOptionHtml() + bulkTaxBar(-1);
   S.staged.forEach((f, fi) => {
-    h += '<div class="card form"><b>' + esc(f.name) + "</b>" + (f.colInfo ? '<div class="muted small" style="margin-top:2px">읽은 제목(열): ' + esc(f.colInfo) + "</div>" : "") + (f.groups ? '<div class="muted small" style="margin-top:2px">줄 구분: 정산금액이 <b>음수(−)면 환수, 양수(+)면 일반 정산</b>으로 읽어요. 정산종류가 \'환수\'인데 금액이 +인 줄만 알려 드려요.' + (f.zero ? " · 금액 0원 줄 " + f.zero + "건은 건너뛰었어요" : "") + "</div>" : "") + ((S.mode === "live" && !(S.caps && S.caps.agents) && f.groups && f.groups.some(g => g.lines.some(l => l.agent))) ? '<div class="warn" style="margin-top:6px">⚠ 유치자를 읽었지만 <b>서버 설정 8(08_유치자.sql)</b>을 아직 돌리지 않아서 저장되지 않아요. SQL을 돌린 뒤 이 파일을 다시 올려 주세요.</div>' : "") + ((S.mode === "live" && !(S.caps && S.caps.svc) && f.groups && f.groups.some(g => g.lines.some(l => l.svc_no))) ? '<div class="warn" style="margin-top:6px">⚠ 가입서비스번호를 읽었지만 <b>서버 설정 9(09_가입서비스번호.sql)</b>를 아직 돌리지 않아서 저장되지 않아요. SQL을 돌린 뒤 이 파일을 다시 올려 주세요.</div>' : "") + ((f.dormant || []).length ? '<div class="muted small" style="margin-top:2px">휴면(휴) 업체는 읽지 않았어요: ' + f.dormant.map(d => esc(d.name) + " (환수 " + d.claw + "건" + (d.normal ? " · 일반 " + d.normal + "건" : "") + ")").join(", ") + "</div>" : "");
+    h += '<div class="card form"><b>' + esc(f.name) + "</b>" + (f.colInfo ? '<div class="muted small" style="margin-top:2px">읽은 제목(열): ' + esc(f.colInfo) + "</div>" : "") + (f.groups ? '<div class="muted small" style="margin-top:2px">줄 구분: 정산금액이 <b>음수(−)면 환수, 양수(+)면 일반 정산</b>으로 읽어요. 정산종류가 \'환수\'인데 금액이 +인 줄만 알려 드려요.' + (f.zero ? " · 금액 0원 줄 " + f.zero + "건은 건너뛰었어요" : "") + "</div>" : "") + ((S.mode === "live" && !(S.caps && S.caps.agents) && f.groups && f.groups.some(g => g.lines.some(l => l.agent))) ? '<div class="warn" style="margin-top:6px">⚠ 유치자를 읽었지만 <b>서버 설정 8(08_유치자.sql)</b>을 아직 돌리지 않아서 저장되지 않아요. SQL을 돌린 뒤 이 파일을 다시 올려 주세요.</div>' : "") + ((S.mode === "live" && !(S.caps && S.caps.svc) && f.groups && f.groups.some(g => g.lines.some(l => l.svc_no))) ? '<div class="warn" style="margin-top:6px">⚠ 가입서비스번호를 읽었지만 <b>서버 설정 9(09_가입서비스번호.sql)</b>를 아직 돌리지 않아서 저장되지 않아요. SQL을 돌린 뒤 이 파일을 다시 올려 주세요.</div>' : "") + ((f.dormant || []).length ? '<div class="muted small" style="margin-top:2px">업체 이름에 붙은 휴 표시는 떼고 읽었어요: ' + f.dormant.map(d => esc(d.raw || d.name) + " → <b>" + esc(d.name) + "</b> (환수 " + d.claw + "건" + (d.normal ? " · 일반 " + d.normal + "건" : "") + ")").join(", ") + "</div>" : "");
     if (f.error){ h += '<p class="err" style="text-align:left">' + esc(f.error) + "</p></div>"; return; }
     h += bulkTaxBar(fi);
     f.groups.forEach((g, gi) => {
@@ -3894,8 +3900,8 @@ const amtSub = (claw, normal) => S.terms === "easy" ? "돌려받을 돈 " + fmt(
 function chainNote(cur){
   const row = (l, v, b) => '<div class="vs-i"><span class="' + (b ? "" : "muted small") + '">' + l + "</span><b>" + v + "</b></div>";
   const cin = cur.carry_in;
-  return '<div class="card form"><b>이월 방식 계산</b><p class="muted small" style="margin:4px 0 8px">같은 업체의 정산서는 따로 보지 않고 날짜순으로 이어서 계산해요. 앞 정산서에 남은 돌려받을 돈은 다음 정산서로 넘어와서 그 정산서의 일반 정산금에서 먼저 빠져요. 가장 오래된 정산서의 일반 정산금(지급건)은 나가지 않은 건으로 보고 다음 정산서에 합산해요.</p>' +
-    row(cin < 0 ? "① 전 정산서에서 넘어온 지급 보류분 (지급되지 않은 일반 정산금, 빼는 금액)" : "① 전 정산서에서 넘어온 돌려받을 돈", won(Math.abs(cin))) + row("② 이번 돌려받을 돈", won(cur.claw_sum)) + row("③ 이번 정산에서 줄 돈", won(cur.normal_sum)) +
+  return '<div class="card form"><b>이월 방식 계산</b>' + (cur.chain_branch ? ' <span class="badge b-sky">지점별 이월 · ' + esc(cur.chain_branch) + "</span>" : "") + '<p class="muted small" style="margin:4px 0 8px">같은 업체의 정산서는 따로 보지 않고 날짜순으로 이어서 계산해요. 앞 정산서에 남은 돌려받을 돈은 다음 정산서로 넘어와서 그 정산서의 일반 정산금에서 먼저 빠져요. 가장 오래된 정산서의 일반 정산금(지급건)은 나가지 않은 건으로 보고 다음 정산서에 합산해요.</p>' +
+    row(cin < 0 ? "① 전 정산서에서 넘어온 지급 보류분 (지급되지 않은 일반 정산금, 빼는 금액)" : "① 전 정산서에서 넘어온 돌려받을 돈" + giftSrcTxt(cur), won(Math.abs(cin))) + row("② 이번 돌려받을 돈", won(cur.claw_sum)) + row("③ 이번 정산에서 줄 돈", won(cur.normal_sum)) +
     row("④ 정산금으로 못 채운 돈 = " + (cin < 0 ? "② − ③ − ①" : "① + ② − ③"), won(cur.carry), true) + (cur.payout > 0 ? row("   업체에 지급되는 금액", won(cur.payout)) : "") +
     row("⑤ 이미 받은 돈 (차감 + 입금)", won(cur.ded + cur.pay)) + (cur.moved_out > 0 ? row("⑥ 다음 정산서(" + mmdd(cur.next_date) + ")로 넘어간 돈 = ④ − ⑤", won(cur.moved_out), true) : cur.moved_credit > 0 ? row("⑥ 지급 보류로 다음 정산서(" + mmdd(cur.next_date) + ")에 합산되는 돈", won(cur.moved_credit), true) : row("⑥ 지금 받을 돈 = ④ − ⑤", won(cur.unresolved), true)) + "</div>";
 }
@@ -3904,8 +3910,8 @@ function heroEq(cur){
   if (CONFIG.CHAIN && (cur.carry_in !== 0 || cur.moved_out > 0 || cur.moved_credit > 0)){
     const nx = cur.next_date ? mmdd(cur.next_date) : "";
     if (cur.moved_credit > 0 && cur.carry_in === 0) return S.terms !== "easy" ? "일반 정산금 " + won(cur.normal_sum) + " − 환수금 " + won(cur.claw_sum) + " = 지급 보류 " + won(cur.moved_credit) + " → " + nx + " 정산서로 합산" : "이 업체에서 가장 오래된 정산서예요. 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "이 돌려받을 돈 " + won(cur.claw_sum) + "보다 커서 " + won(cur.moved_credit) + "이 남지만, 사유가 있어 지급되지 않은 건으로 보고 다음 정산서(" + nx + ")에 합산해요.";
-    if (S.terms !== "easy") return (cur.carry_in > 0 ? "이월 " + won(cur.carry_in) + " + " : cur.carry_in < 0 ? "지급 보류 −" + won(-cur.carry_in) + " + " : "") + "환수금 " + won(cur.claw_sum) + " − 일반 정산금 " + won(cur.normal_sum) + " = " + won(cur.carry) + (rec > 0 ? " → 처리 완료 " + won(rec) : "") + (cur.moved_out > 0 ? " → " + nx + " 정산서로 이월 " + won(cur.moved_out) : " → 남은 " + won(cur.unresolved)) + (cur.payout > 0 ? " (업체 지급 " + won(cur.payout) + ")" : "");
-    let t = cur.carry_in > 0 ? "전 정산서에서 넘어온 돌려받을 돈 " + won(cur.carry_in) + "에 이번 돌려받을 돈 " + won(cur.claw_sum) + "을 더한 " + won(cur.carry_in + cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "을 먼저 빼요(상계)." : cur.carry_in < 0 ? "전 정산서에서 지급되지 않고 넘어온 일반 정산금 " + won(-cur.carry_in) + "을 함께 합산해요. 이번 돌려받을 돈 " + won(cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "과 넘어온 " + won(-cur.carry_in) + "을 빼요." : "돌려받을 돈 " + won(cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "을 빼요.";
+    if (S.terms !== "easy") return (cur.carry_in > 0 ? "이월 " + won(cur.carry_in) + giftSrcTxt(cur) + " + " : cur.carry_in < 0 ? "지급 보류 −" + won(-cur.carry_in) + " + " : "") + "환수금 " + won(cur.claw_sum) + " − 일반 정산금 " + won(cur.normal_sum) + " = " + won(cur.carry) + (rec > 0 ? " → 처리 완료 " + won(rec) : "") + (cur.moved_out > 0 ? " → " + nx + " 정산서로 이월 " + won(cur.moved_out) : " → 남은 " + won(cur.unresolved)) + (cur.payout > 0 ? " (업체 지급 " + won(cur.payout) + ")" : "");
+    let t = cur.carry_in > 0 ? "전 정산서에서 넘어온 돌려받을 돈 " + won(cur.carry_in) + giftSrcTxt(cur) + "에 이번 돌려받을 돈 " + won(cur.claw_sum) + "을 더한 " + won(cur.carry_in + cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "을 먼저 빼요(상계)." : cur.carry_in < 0 ? "전 정산서에서 지급되지 않고 넘어온 일반 정산금 " + won(-cur.carry_in) + "을 함께 합산해요. 이번 돌려받을 돈 " + won(cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "과 넘어온 " + won(-cur.carry_in) + "을 빼요." : "돌려받을 돈 " + won(cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "을 빼요.";
     t += cur.carry === 0 ? " 모두 정산금에서 빼서 정리됐어요." + (cur.payout > 0 ? " 남는 " + won(cur.payout) + "만 업체에 지급돼요." : "") : " 정산금으로 못 채운 돈은 " + won(cur.carry) + "이에요.";
     if (rec > 0) t += " 이미 받은 돈 " + won(rec) + "을 빼면 " + (cur.moved_out > 0 ? "" : "지금 받을 돈은 " + won(cur.unresolved) + "이에요.");
     if (cur.moved_out > 0) t += (rec > 0 ? " 남은 " + won(cur.moved_out) + "은" : " 이 정산서에 남은 돌려받을 돈 " + won(cur.moved_out) + "은") + " 다음 정산서(" + nx + ")로 넘어갔어요.";
@@ -4836,6 +4842,9 @@ function onPop(e){
   renderSide(); renderTab();
 }
 if (typeof window.addEventListener === "function") window.addEventListener("popstate", onPop);
+
+/* ---------- v57: 넘어온 금액이 어느 정산서에서 왔는지 보여 줌 ---------- */
+function giftSrcTxt(c){ return (c.carry_src && c.carry_src.length) ? " (" + c.carry_src.map(x => mmdd(x.d) + " 정산서" + (x.who ? " " + x.who : "") + " " + won(x.amt)).join(" + ") + ")" : ""; }
 
 boot();
 
