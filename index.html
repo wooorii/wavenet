@@ -3907,15 +3907,14 @@ function chainNote(cur){
 }
 function heroEq(cur){
   const rec = cur.ded + cur.pay;
-  if (CONFIG.CHAIN && (cur.carry_in !== 0 || cur.moved_out > 0 || cur.moved_credit > 0)){
-    const nx = cur.next_date ? mmdd(cur.next_date) : "";
-    if (cur.moved_credit > 0 && cur.carry_in === 0) return S.terms !== "easy" ? "일반 정산금 " + won(cur.normal_sum) + " − 환수금 " + won(cur.claw_sum) + " = 지급 보류 " + won(cur.moved_credit) + " → " + nx + " 정산서로 합산" : "이 업체에서 가장 오래된 정산서예요. 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "이 돌려받을 돈 " + won(cur.claw_sum) + "보다 커서 " + won(cur.moved_credit) + "이 남지만, 사유가 있어 지급되지 않은 건으로 보고 다음 정산서(" + nx + ")에 합산해요.";
-    if (S.terms !== "easy") return (cur.carry_in > 0 ? "이월 " + won(cur.carry_in) + giftSrcTxt(cur) + " + " : cur.carry_in < 0 ? "지급 보류 −" + won(-cur.carry_in) + " + " : "") + "환수금 " + won(cur.claw_sum) + " − 일반 정산금 " + won(cur.normal_sum) + " = " + won(cur.carry) + (rec > 0 ? " → 처리 완료 " + won(rec) : "") + (cur.moved_out > 0 ? " → " + nx + " 정산서로 이월 " + won(cur.moved_out) : " → 남은 " + won(cur.unresolved)) + (cur.payout > 0 ? " (업체 지급 " + won(cur.payout) + ")" : "");
-    let t = cur.carry_in > 0 ? "전 정산서에서 넘어온 돌려받을 돈 " + won(cur.carry_in) + giftSrcTxt(cur) + "에 이번 돌려받을 돈 " + won(cur.claw_sum) + "을 더한 " + won(cur.carry_in + cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "을 먼저 빼요(상계)." : cur.carry_in < 0 ? "전 정산서에서 지급되지 않고 넘어온 일반 정산금 " + won(-cur.carry_in) + "을 함께 합산해요. 이번 돌려받을 돈 " + won(cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "과 넘어온 " + won(-cur.carry_in) + "을 빼요." : "돌려받을 돈 " + won(cur.claw_sum) + "에서 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "을 빼요.";
-    t += cur.carry === 0 ? " 모두 정산금에서 빼서 정리됐어요." + (cur.payout > 0 ? " 남는 " + won(cur.payout) + "만 업체에 지급돼요." : "") : " 정산금으로 못 채운 돈은 " + won(cur.carry) + "이에요.";
-    if (rec > 0) t += " 이미 받은 돈 " + won(rec) + "을 빼면 " + (cur.moved_out > 0 ? "" : "지금 받을 돈은 " + won(cur.unresolved) + "이에요.");
-    if (cur.moved_out > 0) t += (rec > 0 ? " 남은 " + won(cur.moved_out) + "은" : " 이 정산서에 남은 돌려받을 돈 " + won(cur.moved_out) + "은") + " 다음 정산서(" + nx + ")로 넘어갔어요.";
-    return t;
+  if (CONFIG.CHAIN){
+    /* 이월 방식: 설명 없이 식 하나만 — 이번 주차 환수금 + 과거 환수 총합 (−일반 정산금 −받은 돈) = 받을 돈 */
+    const Z = "\u200B", cin = cur.carry_in || 0, val = cur.moved_out || cur.moved_credit || cur.unresolved;
+    if (cur.moved_credit > 0 && !cin) return "일반 정" + Z + "산금 " + won(cur.normal_sum) + (cur.claw_sum ? " − 이번 환" + Z + "수금 " + won(cur.claw_sum) : "") + " = 지급 보류 " + won(cur.moved_credit);
+    let t = "이번 환" + Z + "수금 " + won(cur.claw_sum) + (cin < 0 ? " − 과거 지급 보류분 " + won(-cin) : " + 과거 환" + Z + "수 총합 " + won(cin));
+    if (cur.normal_sum > 0) t += " − 일반 정" + Z + "산금 " + won(cur.normal_sum);
+    if (rec > 0) t += " − 받은 돈 " + won(rec);
+    return t + (cur.payout > 0 ? " = 0원 (남는 " + won(cur.payout) + "은 업체에 지급)" : " = " + won(val));
   }
   if (S.terms !== "easy") return "환수금 " + won(cur.claw_sum) + " − 일반 정산금 " + won(cur.normal_sum) + " = " + won(cur.carry) + (rec > 0 ? " → 처리 완료 " + won(rec) + " → 남은 " + won(cur.unresolved) : "");
   if (cur.carry === 0) return "돌려받을 돈 " + won(cur.claw_sum) + "은 이번 정산에서 줄 돈 " + won(cur.normal_sum) + "에서 모두 빼서 정리됐어요(상계)." + (cur.normal_sum > cur.claw_sum ? " 남는 " + won(cur.normal_sum - cur.claw_sum) + "은 업체에 지급돼요." : "");
