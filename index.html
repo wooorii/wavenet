@@ -687,6 +687,22 @@ main{max-width:none;padding:28px 40px 64px}
 .sortbar .sdir{height:34px}
 .sortbar .sdir.on{background:#00294D;border-color:#00294D;color:#fff}
 
+/* ===== v64: 이력(간이 메모) ===== */
+.memo-btn{max-width:220px;text-align:left}
+.memo-last{display:block;font-size:12.5px;line-height:1.4;color:#191F28;white-space:normal}
+.memo-last b{color:#4E5968;font-weight:700;margin-right:4px}
+.memo-it{padding:10px 0;border-bottom:1px solid #EEF0F3}
+.memo-tx{white-space:pre-wrap;word-break:break-word;margin-top:4px;font-size:14px;line-height:1.5}
+
+/* ===== v66: 이력 칸 — 버튼이 칸 전체(가로·세로)를 눌리게 ===== */
+.memo-td{padding:0!important;position:relative;min-width:168px;height:56px}
+.memo-td .memo-btn{position:absolute;inset:0;width:100%;max-width:none;height:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer}
+.memo-td .memo-btn:hover{background:#EEF6FF}
+.memo-td .memo-btn.on{background:#E3F3FC}
+.memo-td .memo-btn:focus-visible{outline:2px solid #26A9E0;outline-offset:-2px}
+.memo-td .memo-btn .badge{font-size:13px;padding:6px 16px}
+.memo-td > span.muted{display:block;text-align:center;padding:18px 8px}
+
 </style>
 </head>
 <body>
@@ -706,6 +722,7 @@ const CONFIG = {
   SUPABASE_URL: "https://kmlbcmyimkgedkovhjkh.supabase.co",        // 예: "https://abcdxyz.supabase.co"   (비워 두면 '미리보기 모드')
   SUPABASE_ANON_KEY: "sb_publishable_lbbuN5JajDsMeBMgUMiXJw_XdGB-ZsN",   // Supabase > Project Settings > API 의 Publishable key (anon key)
   NW_FUNCTION: "dynamic-worker",   // 네이버웍스 로그인 도우미(Supabase Edge Function)의 주소 이름 — Supabase 함수 주소가 .../functions/v1/이름 일 때 그 이름
+  PII_ACTIVE: true,   // true: 환수중(분할납부중 포함) 고객은 이름·연락처를 가림 없이 보관·표시하고, 환수완료·비대상·포기가 되면 가림 규칙을 적용
   NAME_MASK: "middle",     // 고객명 가리는 방식: "middle" → 김○미 / "first" → 김○○
   VAT: 0.10,
   CHAIN: true,   // true 이면 '이월 방식': 이전 정산서에 남은 환수금은 다음 정산서로 넘어가 그 정산서의 일반 정산금에서 먼저 차감됨 (정산서를 따로따로 보지 않음)
@@ -1258,7 +1275,7 @@ function makeDemoAPI(){
       items.forEach(it => { const ex = gifts.find(g => g.id === it.id), f = it.fields;
         if (!ex && it.linkId){ const m = gifts.find(g => g.id === it.linkId); if (m){ Object.assign(m, f, { id: it.id, manual: false, linked: true }); if (m.status === "환수중") m.done_at = ""; else if (!m.done_at) m.done_at = todayISO(); link++; return; } }
         if (!ex){ gifts.push(Object.assign({ id: it.id, legal: Object.assign({}, it.legal), history: [], contacts: [], pays: (it.pays || []).map(p => ({ by: S.user.email, dept: "파일", date: p.date, amount: p.amount, payer: p.payer, corp: p.corp })).sort((a, b) => a.date < b.date ? 1 : -1), created_at: new Date().toISOString(), web_missing: !!(opt && opt.webMissing), done_at: f.status === "환수중" ? "" : todayISO() }, f)); add++; }
-        else if (giftDiff(ex, f).length || it.paysChanged){ Object.assign(ex, f, { app_adj: 0 }); if (it.paysChanged) ex.pays = ex.pays.filter(p => p.corp !== GIFT_FILE_CORP).concat((it.pays || []).map(p => ({ by: S.user.email, dept: "파일", date: p.date, amount: p.amount, payer: p.payer, corp: p.corp }))).sort((a, b) => a.date < b.date ? 1 : -1); if (ex.status === "환수중") ex.done_at = ""; else if (!ex.done_at) ex.done_at = todayISO(); upd++; } else { ex.app_adj = 0; same++; } });
+        else if (giftDiff(ex, f).length || it.paysChanged || it.piiNew){ Object.assign(ex, f, { app_adj: 0 }); if (it.paysChanged) ex.pays = ex.pays.filter(p => p.corp !== GIFT_FILE_CORP).concat((it.pays || []).map(p => ({ by: S.user.email, dept: "파일", date: p.date, amount: p.amount, payer: p.payer, corp: p.corp }))).sort((a, b) => a.date < b.date ? 1 : -1); if (ex.status === "환수중") ex.done_at = ""; else if (!ex.done_at) ex.done_at = todayISO(); upd++; } else { ex.app_adj = 0; same++; } });
       return { add, upd, same, link };
     },
     async giftAdd(f, opt){
@@ -1514,7 +1531,7 @@ async function reload(){
   S.taxRows = d.taxRows; S.taxLog = d.taxLog; S.taxOK = d.taxOK; S.cases = d.cases; S.events = d.events; S.legalOK = d.legalOK; S.phoneOK = !!d.phoneOK; S.notes = d.notes || {}; S.notesOK = !!d.notesOK; S.legalEditOK = !!d.legalEditOK; S.subStat = d.subStat || null; S.subLog = d.subLog || []; S.subServerOK = !!d.subServerOK;
   S.normalLines = d.normalLines || []; S.normalOK = !!d.normalOK; S.cRules = d.cRules || [];
   S.alertRules = d.alertRules || []; S.dunning = d.dunning || []; S.plans = d.plans || []; if (d.planCfg) S.planCfg = d.planCfg;
-  S.caps = d.caps || S.caps || {}; S.corps = d.corps || []; S.deposits = d.deposits || []; S.summaries = d.summaries || []; S.delLog = d.delLog || []; if (d.delCfg) S.delCfg = d.delCfg; S.holds = d.holds || []; S.costs = d.costs || []; S.gifts = d.gifts || []; S.giftRules = d.giftRules || []; S.agents = d.agents || [];
+  S.caps = d.caps || S.caps || {}; S.corps = d.corps || []; S.deposits = d.deposits || []; S.summaries = d.summaries || []; S.delLog = d.delLog || []; if (d.delCfg) S.delCfg = d.delCfg; S.holds = d.holds || []; S.costs = d.costs || []; S.gifts = d.gifts || []; S.giftRules = d.giftRules || []; S.agents = d.agents || []; S.memos = d.memos || []; S.memoOK = !!(d.caps && d.caps.memos);
   if (d.retention) S.retention = Object.assign({}, S.retention, d.retention); S.giftArchive = d.giftArchive || []; S.retLog = d.retLog || [];
   S.rawFlags = { normal: !!S.normalOK, subvault: !!S.subServerOK, phone: !!S.phoneOK, legal: !!S.legalOK }; if (S.mode === "live") applyScopeFromRetention();
   S.normalOK = S.normalOK && S.scope.normal; S.subServerOK = S.subServerOK && S.scope.subvault; S.phoneOK = S.phoneOK && S.scope.phone; S.legalOK = S.legalOK && S.scope.legal;
@@ -2724,7 +2741,16 @@ async function v17Act(a, el){
   if (["stagesave", "newcase", "evedit", "evsave", "tolegal", "lgreg"].includes(a) && !can.legalEdit()){ toast("법률진행 수정·등록은 환수관리팀과 관리자만 할 수 있어요.", true); return true; }
   switch (a){
     /* --- 법률진행 패널 (전체현황 오른쪽) --- */
-    case "lgopen": S.lgPanel = { partner: d.p, date: d.d }; S.editEv = 0; renderTab(); return true;
+    case "memoopen": S.memoPanel = (S.memoPanel && S.memoPanel.scope === d.s && S.memoPanel.key === d.k) ? null : { scope: d.s, key: d.k }; S.lgPanel = null; S.giftLg = ""; renderTab(); return true;
+    case "memoclose": S.memoPanel = null; renderTab(); return true;
+    case "memoadd": {
+      const mp = S.memoPanel, ta = $("#memotext"), text = String((ta && ta.value) || "").trim(); if (!mp) return true;
+      if (!can.action()){ toast("메모 작성은 환수관리팀과 관리자만 할 수 있어요.", true); return true; }
+      if (!text){ toast("메모 내용을 입력하세요.", true); return true; }
+      await API.addMemo(mp.scope, mp.key, text); await reload(); renderTab(); toast("메모를 추가했어요."); return true;
+    }
+    case "memodel": { if (!confirm("이 메모를 삭제할까요?")) return true; await API.deleteMemo(Number(d.id)); await reload(); renderTab(); toast("메모를 삭제했어요."); return true; }
+    case "lgopen": S.memoPanel = null; S.lgPanel = { partner: d.p, date: d.d }; S.editEv = 0; renderTab(); return true;
     case "lgclose": S.lgPanel = null; renderTab(); return true;
     case "lgreg": { await API.legalCreate(d.p, d.d, ($("#lgreason") || {}).value || "장기 지체", todayISO()); await reload(); renderTab(); toast("법률진행에 등록했어요."); return true; }
     /* --- 달력 --- */
@@ -3276,7 +3302,7 @@ function giftParse(rows){
   /* ID 열은 읽지 않아요. 상태·고객명이 있는 줄이 한 고객이고, 고객명 없이 입금내역만 있는 줄은 바로 위 고객의 입금 줄이에요. */
   const groups = []; let curG = null;
   rows.slice(1).forEach((r, n) => { const line = n + 2; if (cell(r, "status") || cell(r, "name")){ curG = { line, r, extra: [] }; groups.push(curG); } else if (curG && (cell(r, "pamt") || cell(r, "pdate"))) curG.extra.push(r); });
-  const byId = new Map(S.gifts.map(g => [g.id, g])), byTuple = new Map(S.gifts.map(g => [[g.svc_no, g.open_date, g.occur_date, g.name_mask].join("|"), g])), manuals = S.gifts.filter(g => g.manual), seenKey = new Map(), usedIds = new Set(), sig = a => a.map(p => p.date + ":" + p.amount).sort().join("|");
+  const byId = new Map(S.gifts.map(g => [g.id, g])), byTuple = new Map(S.gifts.map(g => [[g.svc_no, g.open_date, g.occur_date, g.name_m || g.name_mask].join("|"), g])), manuals = S.gifts.filter(g => g.manual), seenKey = new Map(), usedIds = new Set(), sig = a => a.map(p => p.date + ":" + p.amount).sort().join("|");
   groups.forEach(gr => {
     const r = gr.r; out.total++;
     const it = { line: gr.line, id: "", warns: [], error: "", fields: null, legal: null, kind: "", pays: [], paysChanged: false };
@@ -3292,6 +3318,7 @@ function giftParse(rows){
     if (bad.length){ it.error = "값을 읽지 못했어요: " + bad.map(k => ({ total: "합계", adjust: "조정금액", need: "환수 필요 금액" }[k])).join(", "); it.kind = "error"; out.items.push(it); return; }
     /* 입금내역: 이 줄 + 이어지는 줄 */
     const pf = num(cell(r, "paid")); f.paid_file = isNaN(pf) ? 0 : pf;
+    f.name_full = status === "환수중" ? rawName : ""; f.phone_full = status === "환수중" ? cell(r, "phone") : "";
     [r].concat(gr.extra).forEach(x => { const a = num(cell(x, "pamt")); if (isNaN(a) || a <= 0) return; const d = date(cell(x, "pdate")) || date(cell(x, "ptime")); it.pays.push({ date: d || f.occur_date || todayISO(), amount: a, payer: cell(x, "ptext").slice(0, 60), corp: GIFT_FILE_CORP, nodate: !d }); });
     out.payLines += it.pays.length;
     /* 미환수 금액: 파일 값이 있으면 그 값, 비어 있으면 환수 필요 금액 − 입금액(합) */
@@ -3317,6 +3344,7 @@ function giftParse(rows){
     else {
       it.changes = giftDiff(ex, f); const cur = (ex.pays || []).filter(p => p.corp === GIFT_FILE_CORP);
       if (sig(cur) !== sig(it.pays)){ it.paysChanged = true; it.changes.push({ label: "입금내역", from: cur.length + "건", to: it.pays.length + "건" }); }
+      if (f.name_full && !ex.pii && CONFIG.PII_ACTIVE !== false && S.caps && S.caps.pii){ it.piiNew = true; it.changes.push({ label: "고객 정보(가림 없이 저장)", from: "가려서", to: "원문" }); }
       it.kind = it.changes.length ? "changed" : "same";
     }
     out.items.push(it);
@@ -3527,7 +3555,7 @@ function giftMaskMatch(mask, q){ if (q.length !== mask.length) return false; for
 function giftFiltered(){
   const q = S.giftQ.trim().toLowerCase().replace(/\s/g, ""), qd = q.replace(/[^0-9]/g, ""), f = S.giftF;
   const match = g => { if (!q) return true; const vis = g.name_mask.replace(/○/g, "").toLowerCase(), ph = g.phone_mask.replace(/[^0-9]/g, ""), sv = g.svc_no.toLowerCase().replace(/[\s-]/g, "");
-    return vis.includes(q) || giftMaskMatch(g.name_mask, q) || (qd.length >= 3 && (ph.includes(qd) || sv.includes(qd))) || sv.includes(q.replace(/-/g, "")) || g.id.includes(q) || g.agent.toLowerCase().replace(/\s/g, "").includes(q); };
+    return vis.includes(q) || (g.name_m && g.name_m.replace(/○/g, "").toLowerCase().includes(q)) || giftMaskMatch(g.name_m || g.name_mask, q) || giftMaskMatch(g.name_mask, q) || (qd.length >= 3 && (ph.includes(qd) || sv.includes(qd))) || sv.includes(q.replace(/-/g, "")) || g.id.includes(q) || g.agent.toLowerCase().replace(/\s/g, "").includes(q); };
   return S.gifts.filter(g => (!f.status || g.status === f.status) && (!f.team || g.team === f.team) && (!f.reason || g.reason === f.reason) && (!f.agent || giftAgentKey(g) === f.agent) &&
     (f.chip !== "over" || giftDays(g) > 365) && (f.chip !== "rule" || (g.status === "환수중" && giftRule(g).state !== "ok")) && (f.chip !== "legal" || giftStageNow(g) >= 0) && (f.chip !== "manual" || g.manual) && (!f.legal || (f.legal === "미등록" ? giftStageNow(g) < 0 : (giftStageNow(g) >= 0 && GIFT_STAGES[giftStageNow(g)][0] === f.legal))) && match(g)).sort((a, b) => a.occur_date < b.occur_date ? 1 : -1);
 }
@@ -3542,9 +3570,9 @@ function giftListView(){
   return '<section class="card panel"><div class="panel-h"><div class="chips">' + sc("") + sc("환수중") + sc("환수완료") + sc("환수비대상") + sc("환수포기") + '</div><label class="search" style="min-width:300px"><input type="search" id="giftq" placeholder="고객 검색 (이름 · 연락처 · 가입서비스번호)" aria-label="고객 검색" value="' + esc(S.giftQ) + '"></label></div>' +
     '<div class="row" style="padding:0 18px 10px;gap:10px;flex-wrap:wrap"><select id="giftteam" aria-label="유치부서"><option value="">유치부서 전체</option>' + teams.map(t => "<option" + (f.team === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") + "</select>" + agSel + '<select id="giftreason" aria-label="환수 사유"><option value="">사유 전체</option>' + reasons.map(t => "<option" + (f.reason === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") + "</select>" + legalSel +
     cc("over", "1년 초과", S.gifts.filter(g => giftDays(g) > 365).length) + cc("rule", "규칙 확인 필요", giftOpen().filter(g => giftRule(g).state !== "ok").length) + cc("legal", "법적 단계 진행 중", S.gifts.filter(g => giftStageNow(g) >= 0).length) + cc("manual", "수기 등록", S.gifts.filter(g => g.manual).length) + "</div>" +
-    '<div class="filter-note">' + list.length + "건 표시" + (list.length > (S.giftLimit || 300) ? " · 앞의 " + (S.giftLimit || 300) + "건만 그렸어요" : "") + (act ? ' · 영업자 <b>' + esc(act.name) + '</b> <a href="#" data-act="agentclear">영업자 필터 해제</a>' : "") + "</div>" +
-    (list.length ? '<div class="tw"><table style="min-width:1100px"><thead><tr><th>상태</th><th class="l">고객</th><th>연락처</th><th class="l">가입서비스번호</th><th>개통일 → 발생일</th><th class="l">유치부서 · 유치자</th><th class="l">사유</th><th class="n">환수 필요</th><th class="n">미환수</th><th>법률진행</th></tr></thead><tbody>' +
-      list.slice(0, S.giftLimit || 300).map(g => '<tr class="click' + (S.giftLg === g.id ? " lgsel" : "") + '" data-act="giftopen" data-id="' + g.id + '"><td>' + giftStatusBadge(g.status, g) + '</td><td class="l"><b>' + esc(g.name_mask) + "</b> " + giftWm(g) + giftManual(g) + '</td><td class="muted">' + esc(g.phone_mask) + '</td><td class="l">' + esc(g.svc_no) + '</td><td class="muted">' + shortMD(g.open_date) + " → " + shortMD(g.occur_date) + ' <span class="' + (giftDays(g) > 365 ? "red" : "") + '">(' + giftDays(g) + '일)</span></td><td class="l small">' + esc(g.team) + '<br><span class="muted">' + esc(g.agent) + '</span></td><td class="l">' + esc(g.reason) + '</td><td class="n">' + fmt(g.need) + giftRuleChip(g) + '</td><td class="n"><b>' + mny(g.unrec) + "</b></td><td>" + giftLegalCell(g) + "</td></tr>").join("") + "</tbody></table></div>" + giftMoreBtn(list) :
+    '<div class="filter-note">' + list.length + "건 표시" + (list.length > (S.giftLimit || 300) ? " · 앞의 " + (S.giftLimit || 300) + "건만 그렸어요" : "") + (S.gifts.some(g => g.pii) ? " · 환수중 고객은 이름·연락처를 가림 없이 보여요 (환수완료·비대상·포기가 되면 자동으로 가려져요)" : "") + (act ? ' · 영업자 <b>' + esc(act.name) + '</b> <a href="#" data-act="agentclear">영업자 필터 해제</a>' : "") + "</div>" +
+    (list.length ? '<div class="tw"><table style="min-width:1240px"><thead><tr><th>상태</th><th class="l">고객</th><th>연락처</th><th class="l">가입서비스번호</th><th>개통일 → 발생일</th><th class="l">유치부서 · 유치자</th><th class="l">사유</th><th class="n">환수 필요</th><th class="n">미환수</th><th>법률진행</th>' + (S.memoOK ? '<th>이력</th>' : '') + '</tr></thead><tbody>' +
+      list.slice(0, S.giftLimit || 300).map(g => '<tr class="click' + (S.giftLg === g.id ? " lgsel" : "") + '" data-act="giftopen" data-id="' + g.id + '"><td>' + giftStatusBadge(g.status, g) + '</td><td class="l"><b>' + esc(g.name_mask) + "</b> " + giftWm(g) + giftManual(g) + '</td><td class="muted">' + esc(g.phone_mask) + '</td><td class="l">' + esc(g.svc_no) + '</td><td class="muted">' + shortMD(g.open_date) + " → " + shortMD(g.occur_date) + ' <span class="' + (giftDays(g) > 365 ? "red" : "") + '">(' + giftDays(g) + '일)</span></td><td class="l small">' + esc(g.team) + '<br><span class="muted">' + esc(g.agent) + '</span></td><td class="l">' + esc(g.reason) + '</td><td class="n">' + fmt(g.need) + giftRuleChip(g) + '</td><td class="n"><b>' + mny(g.unrec) + "</b></td><td>" + giftLegalCell(g) + "</td>" + memoTd("gift", g.id, g.name_mask) + "</tr>").join("") + "</tbody></table></div>" + giftMoreBtn(list) :
       '<div class="empty">' + (S.giftQ.trim() ? "'" + esc(S.giftQ.trim()) + "'에 맞는 고객이 없어요.<br><span class=\"muted small\">이름은 가려서 저장해서 보이는 글자(예: 성과 끝 글자)나 전체 이름, 연락처 앞 번호, 가입서비스번호로 찾을 수 있어요.</span>" : "조건에 맞는 건이 없어요.") + "</div>") + "</section>";
 }
 
@@ -3810,7 +3838,7 @@ function vOverviewRead(){
 }
 function ovRowRead(r, sub, showTax, showLegal){
   const lc = showLegal ? legalOf(r) : null, on = S.lgPanel && S.lgPanel.partner === r.partner && S.lgPanel.date === r.settle_date;
-  return '<tr class="click rrow ' + urgClass(r) + (sub ? " sub" : "") + (on ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l"><b>' + (sub ? "" : esc(r.partner)) + (sub ? mmdd(r.settle_date) + " 정산" : "") + "</b> " + wmBadge(r) + (sub ? "" : agentBadge(r.partner)) + '<div class="muted small">' + esc(r.tax_type) + (sub ? "" : " · " + mmdd(r.settle_date) + " 정산") + '</div></td><td class="n"><div class="amt">' + ((r.moved_out || r.moved_credit) ? '<span class="muted">' + mny(r.moved_out || r.moved_credit) + "</span>" : mny(r.unresolved)) + '</div><div class="amt-s">' + amtSub(r.claw_sum, r.normal_sum) + (r.carry_in ? (S.terms === "easy" ? " + 넘어온 돈 " : " + 이월 ") + fmt(r.carry_in) : "") + (r.moved_out ? '<br><span class="muted small">→ ' + mmdd(r.next_date) + " 정산서로 넘어감</span>" : "") + (r.moved_credit ? '<br><span class="muted small">지급 보류 → ' + mmdd(r.next_date) + " 정산서로 합산</span>" : "") + "</div></td><td>" + badge(r.status) + '<div class="agetxt ' + (r.age >= S.aging ? "old" : "muted") + '">' + (r.age == null ? "" : ageInner(r) + (/일$/.test(ageInner(r)) ? " 경과" : "")) + "</div></td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + (showLegal ? "<td>" + legalBtn(r, lc) + "</td>" : "") + "</tr>";
+  return '<tr class="click rrow ' + urgClass(r) + (sub ? " sub" : "") + (on ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l"><b>' + (sub ? "" : esc(r.partner)) + (sub ? mmdd(r.settle_date) + " 정산" : "") + "</b> " + wmBadge(r) + (sub ? "" : agentBadge(r.partner)) + '<div class="muted small">' + esc(r.tax_type) + (sub ? "" : " · " + mmdd(r.settle_date) + " 정산") + '</div></td><td class="n"><div class="amt">' + ((r.moved_out || r.moved_credit) ? '<span class="muted">' + mny(r.moved_out || r.moved_credit) + "</span>" : mny(r.unresolved)) + '</div><div class="amt-s">' + amtSub(r.claw_sum, r.normal_sum) + (r.carry_in ? (S.terms === "easy" ? " + 넘어온 돈 " : " + 이월 ") + fmt(r.carry_in) : "") + (r.moved_out ? '<br><span class="muted small">→ ' + mmdd(r.next_date) + " 정산서로 넘어감</span>" : "") + (r.moved_credit ? '<br><span class="muted small">지급 보류 → ' + mmdd(r.next_date) + " 정산서로 합산</span>" : "") + "</div></td><td>" + badge(r.status) + '<div class="agetxt ' + (r.age >= S.aging ? "old" : "muted") + '">' + (r.age == null ? "" : ageInner(r) + (/일$/.test(ageInner(r)) ? " 경과" : "")) + "</div></td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + (showLegal ? "<td>" + legalBtn(r, lc) + "</td>" : "") + memoTd("partner", r.partner, r.partner) + "</tr>";
 }
 function grpRowRead(g, showTax, showLegal){
   const open = !!S.grpOpen[g.partner], n = g.rows.length, p = esc(g.partner), lgOn = !!S.lgPanel && S.lgPanel.partner === g.partner, types = Array.from(new Set(g.rows.map(r => r.tax_type)));
@@ -3823,7 +3851,7 @@ function grpRowRead(g, showTax, showLegal){
   const planned = FEAT.plans ? g.rows.filter(r => S.plans.some(q => q.partner === r.partner && q.settle_dates.includes(r.settle_date) && ["진행", "불이행"].includes(planInfo(q).status))) : [];
   const ageT = n === 1 ? '<div class="agetxt ' + (g.rows[0].age >= S.aging ? "old" : "muted") + '">' + (g.rows[0].age == null ? "" : ageInner(g.rows[0]) + (/일$/.test(ageInner(g.rows[0])) ? " 경과" : "")) + "</div>" : '<div class="agetxt ' + (g.age != null && g.age >= S.aging ? "old" : "muted") + '">' + (g.age == null ? "" : "가장 오래된 " + g.age + "일") + (planned.length ? ' <span class="badge b-sky">약정 ' + planned.length + "</span>" : "") + "</div>";
   const urg = g.age == null ? "" : g.age >= S.aging ? "urg-hi" : g.age >= Math.ceil(S.aging / 2) ? "urg-mid" : "";
-  return '<tr class="click grp rrow ' + urg + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + "</button> <b>" + p + "</b> " + wmBadgeG(g) + agentBadge(g.partner) + '<div class="muted small">' + (types.length > 1 ? "세무 혼합" : esc(types[0])) + " · 정산서 " + n + "건" + (g.nOpen && g.nOpen !== n ? " (미해결 " + g.nOpen + ")" : "") + '</div></td><td class="n"><div class="amt">' + mny(g.unresolved) + '</div><div class="amt-s">' + amtSub(g.claw_sum, g.normal_sum) + "</div></td><td>" + badge(g.status) + ageT + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") + lg + "</tr>";
+  return '<tr class="click grp rrow ' + urg + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + "</button> <b>" + p + "</b> " + wmBadgeG(g) + agentBadge(g.partner) + '<div class="muted small">' + (types.length > 1 ? "세무 혼합" : esc(types[0])) + " · 정산서 " + n + "건" + (g.nOpen && g.nOpen !== n ? " (미해결 " + g.nOpen + ")" : "") + '</div></td><td class="n"><div class="amt">' + mny(g.unresolved) + '</div><div class="amt-s">' + amtSub(g.claw_sum, g.normal_sum) + "</div></td><td>" + badge(g.status) + ageT + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") + lg + memoTd("partner", g.partner, g.partner) + "</tr>";
 }
 function overviewTableRead(){
   let rows = sortedRows().filter(r => (!S.f.aged || (r.age != null && r.age >= S.aging)) && (!S.f.lgany || (S.legalOK && can.legal() && legalOf(r))));
@@ -3832,9 +3860,9 @@ function overviewTableRead(){
   const active = !!(S.f.tax || S.f.wm || S.f.aged || S.f.lgany || S.f.legal || S.f.status);
   const note = '<div class="filter-note">' + (grouped ? "업체 " + groups.length + "곳 · 정산서 " + rows.length + "건 표시" : rows.length + "건 표시") + (active ? '<a href="#" data-act="ovreset">필터 해제</a>' : "") + ' ' + ovSortBar() + "</div>";
   const th = (k, label, cls) => '<th class="sort ' + (cls || "") + '" data-sort="' + k + '" style="cursor:pointer">' + label + (S.sort.key === k ? (S.sort.dir > 0 ? " ▲" : " ▼") : "") + "</th>";
-  const cols = 3 + (showTax ? 1 : 0) + (showLegal ? 1 : 0);
+  const cols = 3 + (showTax ? 1 : 0) + (showLegal ? 1 : 0) + (S.memoOK ? 1 : 0);
   const body = grouped ? groups.map(g => grpRowRead(g, showTax, showLegal) + (S.grpOpen[g.partner] ? g.rows.map(r => ovRowRead(r, true, showTax, showLegal)).join("") : "")).join("") : rows.map(r => ovRowRead(r, false, showTax, showLegal)).join("");
-  return note + '<div class="tw"><table class="rtable" style="min-width:760px"><thead><tr>' + th("partner", "업체", "l") + th("unresolved", "남은 환수금", "n") + th("age", "상태 · 경과") + (showTax ? "<th>세금계산서</th>" : "") + (showLegal ? "<th>법률진행</th>" : "") + "</tr></thead><tbody>" + (rows.length ? body : '<tr><td colspan="' + cols + '" class="empty">조건에 맞는 정산서가 없어요.</td></tr>') + "</tbody></table></div>";
+  return note + '<div class="tw"><table class="rtable" style="min-width:760px"><thead><tr>' + th("partner", "업체", "l") + th("unresolved", "남은 환수금", "n") + th("age", "상태 · 경과") + (showTax ? "<th>세금계산서</th>" : "") + (showLegal ? "<th>법률진행</th>" : "") + (S.memoOK ? "<th>이력</th>" : "") + "</tr></thead><tbody>" + (rows.length ? body : '<tr><td colspan="' + cols + '" class="empty">조건에 맞는 정산서가 없어요.</td></tr>') + "</tbody></table></div>";
 }
 
 /* ---------- 업체조회 (새 구성): 요약 → 주차 선택 → 탭 ---------- */
@@ -4061,7 +4089,7 @@ makeLiveAPI = function(){
         if (m){ ok(await tbl("gifts").update(Object.assign(flds(f), { name_mask: f.name_mask, phone_mask: f.phone_mask || "", id: it.id, manual: false, linked: true, done_at: f.status === "환수중" ? null : (m.done_at || T) })).eq("id", it.linkId).select()); link++; continue; }
       }
       if (!ex){ fresh.push(row(f, { id: it.id, web_missing: !!(opt && opt.webMissing), done_at: f.status === "환수중" ? null : T })); legal.push(Object.assign({ gift_id: it.id }, it.legal)); add++; }
-      else if (giftDiff(ex, f).length || it.paysChanged){ ok(await tbl("gifts").update(Object.assign(flds(f), { done_at: f.status === "환수중" ? null : (ex.done_at || T) }, (S.caps && S.caps.giftadj) ? { app_adj: 0 } : {})).eq("id", it.id).select()); upd++; }
+      else if (giftDiff(ex, f).length || it.paysChanged || it.piiNew){ ok(await tbl("gifts").update(Object.assign(flds(f), { done_at: f.status === "환수중" ? null : (ex.done_at || T) }, (S.caps && S.caps.giftadj) ? { app_adj: 0 } : {})).eq("id", it.id).select()); upd++; }
       else { if ((ex.app_adj || 0) > 0 && S.caps && S.caps.giftadj) ok(await tbl("gifts").update({ app_adj: 0 }).eq("id", it.id).select()); same++; }
     }
     for (const part of chunk(fresh, 200)) ok(await tbl("gifts").insert(part));
@@ -4533,6 +4561,7 @@ function renderGiftLgPanel(el){
 }
 function renderLgPanel(){
   const el = $("#lgpanel"); if (!el) return;
+  if (S.memoPanel){ if (memoPanelValid()){ renderMemoPanel(el); return; } S.memoPanel = null; }
   if (S.tab === "gift" && !S.giftId && S.giftTab === "list" && S.giftLg){ renderGiftLgPanel(el); return; }
   S.giftLg = ""; renderLgPanelPartner();
 }
@@ -4588,7 +4617,7 @@ async function v49Act(a, el){
   if (a === "tngo"){ S.tnOpen = ""; if (d.v === "gift"){ S.giftId = ""; S.giftLg = ""; if (d.t === "listlegal"){ S.giftTab = "list"; S.giftF.chip = "legal"; } else { S.giftTab = d.t || "dash"; if (d.t === "list" && S.giftF.chip === "legal") S.giftF.chip = ""; } } else if (d.v === "done" && d.t){ S.doneTab = d.t; } go(d.v); return true; }
   if (!["giftlgopen", "giftlgclose", "giftlgquick", "giftlgset", "giftproofadd", "giftproofview", "giftproofdel"].includes(a)) return false;
   try {
-    if (a === "giftlgopen"){ S.giftLg = S.giftLg === d.id ? "" : d.id; renderTab(); return true; }
+    if (a === "giftlgopen"){ S.memoPanel = null; S.giftLg = S.giftLg === d.id ? "" : d.id; renderTab(); return true; }
     if (a === "giftlgclose"){ S.giftLg = ""; renderTab(); return true; }
     if (a === "giftlgquick" || a === "giftlgset"){
       if (!can.legalEdit()){ toast("법적 단계 변경은 환수관리팀과 관리자만 할 수 있어요.", true); return true; }
@@ -4921,8 +4950,93 @@ const giftMoreBtn = list => list.length > (S.giftLimit || 300) ? '<div style="te
 
 function giftImportSummary(st){
   const its = st.items.filter(i => i.fields), pays = st.items.reduce((t, i) => t + (i.pays ? i.pays.length : 0), 0), calc = its.filter(i => i.calc && i.fields.status === "환수중").length, waive = its.filter(i => i.fields.status === "환수포기").length, inst = its.filter(i => i.fields.tag).length, diff = its.filter(i => i.warns.some(w => w.startsWith("파일의 미환수 금액과"))).length;
-  return '<div class="muted small" style="margin-top:8px">입금내역 <b>' + pays + '건</b>을 입금 기록으로 함께 가져와요 · 환수중 중 미환수 금액을 <b>계산해 넣은 건 ' + calc + '건</b>(환수 필요 금액 − 입금액(합)) · 파일 값과 계산이 다른 환수중 ' + diff + '건 · 환수포기 ' + waive + '건(별도 표시) · 분할납부 표기 ' + inst + '건</div>';
+  return '<div class="muted small" style="margin-top:8px">입금내역 <b>' + pays + '건</b>을 입금 기록으로 함께 가져와요 · 환수중 중 미환수 금액을 <b>계산해 넣은 건 ' + calc + '건</b>(환수 필요 금액 − 입금액(합)) · 파일 값과 계산이 다른 환수중 ' + diff + '건 · 환수포기 ' + waive + '건(별도 표시) · 분할납부 표기 ' + inst + '건</div>' + giftPiiSummary(st);
 }
+
+/* ---------- v64: 간이 메모 '이력' (전체현황 · 고객환수 목록, 법률진행처럼 옆 패널) ---------- */
+const DEMO_MEMOS = []; let demoMemoId = 0;
+const memosOf = (scope, key) => (S.memos || []).filter(m => m.scope === scope && m.key === key).sort((a, b) => a.id - b.id);
+const memoClip = (t, n) => { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > n ? x.slice(0, n) + "…" : x; };
+const memoMD = m => { const d = new Date(m.at); return isNaN(d) ? "" : pad2(d.getMonth() + 1) + "." + pad2(d.getDate()); };
+const memoStamp = m => { const d = new Date(m.at); return isNaN(d) ? "" : pad2(d.getMonth() + 1) + "." + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
+function memoCell(scope, key, name){
+  const list = memosOf(scope, key), m = list[list.length - 1], on = !!S.memoPanel && S.memoPanel.scope === scope && S.memoPanel.key === key;
+  if (!m && !can.action()) return '<span class="muted">-</span>';
+  return '<button class="lg-btn memo-btn' + (on ? " on" : "") + '" data-act="memoopen" data-s="' + scope + '" data-k="' + esc(key) + '" aria-label="' + esc(name + " 이력 메모 보기") + '" title="이력 메모 보기">' + (m ? '<span class="memo-last"><b>' + memoMD(m) + "</b> " + esc(memoClip(m.text, 16)) + (list.length > 1 ? ' <span class="muted">+' + (list.length - 1) + "</span>" : "") + "</span>" : '<span class="badge b-gray">+ 메모</span>') + "</button>";
+}
+const memoTd = (scope, key, name) => S.memoOK ? '<td class="memo-td">' + memoCell(scope, key, name) + "</td>" : "";
+function memoPanelValid(){
+  const mp = S.memoPanel; if (!mp || !S.memoOK) return false;
+  if (mp.scope === "partner") return S.tab === "overview" && S.rows.some(r => r.partner === mp.key);
+  return S.tab === "gift" && !S.giftId && S.giftTab === "list" && S.gifts.some(g => g.id === mp.key);
+}
+function renderMemoPanel(el){
+  const mp = S.memoPanel, cl = document.body && document.body.classList; if (cl) cl.add("lg-open"); el.className = "lg-panel open";
+  let title = mp.key, sub = "";
+  if (mp.scope === "partner"){ const rs = S.rows.filter(r => r.partner === mp.key); sub = "정산서 " + rs.length + "건 · 남은 환수금 " + won(rs.filter(r => r.unresolved > 0).reduce((t, r) => t + r.unresolved, 0)); }
+  else { const g = S.gifts.find(x => x.id === mp.key); title = g.name_mask; sub = esc(g.team) + " · " + esc(g.reason) + " · 미환수 " + won(g.unrec); }
+  const list = memosOf(mp.scope, mp.key).slice().reverse(), canAdd = can.action(), me = S.user && S.user.email;
+  el.innerHTML = '<div class="lg-top"><span class="muted small">이력 (간이 메모)</span><button class="lg-x" data-act="memoclose" aria-label="닫기">×</button></div><section class="card side2"><div style="font-size:20px;font-weight:800">' + esc(title) + '</div><div class="muted small" style="margin-top:4px">' + sub + "</div>" +
+    (canAdd ? '<label class="f" for="memotext" style="margin-top:14px">새 메모</label><textarea id="memotext" rows="3" maxlength="500" style="width:100%" placeholder="처리 내용을 짧게 남겨 두세요 (최대 500자)"></textarea><button class="btn-main" style="width:100%;justify-content:center;margin-top:8px" data-act="memoadd">메모 추가</button>' : '<div class="notice" style="margin-top:14px">메모 작성은 환수관리팀과 관리자만 할 수 있어요.</div>') +
+    '<div class="sec" style="margin-top:16px">메모 이력 ' + list.length + '건 <span class="muted small">(최근 순)</span></div>' +
+    (list.length ? list.map(m => '<div class="memo-it"><div class="muted small">' + memoStamp(m) + " · " + esc(m.dept || "") + " " + esc(uid(m.by)) + ((S.role === "admin" || (canAdd && m.by === me)) ? ' <button class="lnk gray" data-act="memodel" data-id="' + m.id + '" aria-label="메모 삭제">삭제</button>' : "") + '</div><div class="memo-tx">' + esc(m.text) + "</div></div>").join("") : '<div class="muted small" style="margin:8px 2px">아직 메모가 없어요.</div>') + "</section>";
+}
+{ const _d = makeDemoAPI; makeDemoAPI = function(){
+  const a = _d.apply(this, arguments), ol = a.load;
+  a.load = async function(){ const d = await ol.apply(this, arguments); d.memos = DEMO_MEMOS.map(m => Object.assign({}, m)); d.caps = Object.assign({}, d.caps, { memos: true }); return d; };
+  a.addMemo = async (scope, key, text) => { if (!can.action()) throw new Error("메모 작성 권한이 없어요."); DEMO_MEMOS.push({ id: ++demoMemoId, scope, key, text, by: S.user.email, dept: (S.member && S.member.dept) || "", at: new Date().toISOString() }); };
+  a.deleteMemo = async id => { const i = DEMO_MEMOS.findIndex(m => m.id === id); if (i >= 0) DEMO_MEMOS.splice(i, 1); };
+  return a;
+}; }
+{ const _l = makeLiveAPI; makeLiveAPI = function(){
+  const a = _l.apply(this, arguments), ol = a.load;
+  a.load = async function(){ const d = await ol.apply(this, arguments); const r = await fetchOptional("memos"); d.caps = Object.assign({}, d.caps, { memos: !!r.ok }); d.memos = (r.data || []).map(x => ({ id: x.id, scope: x.scope, key: x.key, text: x.body, by: x.by_email, dept: x.dept || "", at: x.created_at })); return d; };
+  a.addMemo = async (scope, key, text) => { const { error } = await S.sb.from("memos").insert({ scope, key, body: text, dept: (S.member && S.member.dept) || null }); if (error) throw new Error(/row-level security/.test(error.message) ? "메모를 쓸 권한이 없어요." : error.message); };
+  a.deleteMemo = async id => { const { data, error } = await S.sb.from("memos").delete().eq("id", id).select("id"); if (error) throw new Error(error.message); if (!data || !data.length) throw new Error("삭제하지 못했어요. 본인이 쓴 메모이거나 관리자만 지울 수 있어요."); };
+  return a;
+}; }
+
+/* ---------- v65: 환수중은 고객 이름·연락처를 가림 없이, 종결(환수완료·비대상·포기)되면 가림 규칙 적용 ---------- */
+const DEMO_PII = {};
+function demoPiiOf(g){
+  if (g.name_full) return { name_full: g.name_full, phone_full: g.phone_full || "" };
+  if (!DEMO_PII[g.id]){
+    const pool = "서민지현우은하도예준", m = String(g.name_mask || ""); let h = Array.from(String(g.id)).reduce((t, c) => (t * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const name = m.replace(/○/g, () => pool[(h = (h * 33 + 11) >>> 0) % pool.length]), ph = String(g.phone_mask || "").replace(/○○○○/, String(1000 + h % 9000));
+    DEMO_PII[g.id] = { name_full: name, phone_full: ph };
+  }
+  return DEMO_PII[g.id];
+}
+function applyGiftPii(g, pii){
+  const o = Object.assign({}, g, { name_m: g.name_mask, phone_m: g.phone_mask, pii: false });
+  if (CONFIG.PII_ACTIVE !== false && g.status === "환수중" && can.action() && pii && pii.name_full){ o.name_mask = pii.name_full; if (pii.phone_full) o.phone_mask = pii.phone_full; o.pii = true; }
+  delete o.name_full; delete o.phone_full; return o;
+}
+function giftPiiSummary(st){
+  const its = st.items.filter(i => i.fields), open = its.filter(i => i.fields.name_full).length, closed = its.length - open, off = S.mode === "live" && !(S.caps && S.caps.pii);
+  return '<div class="muted small" style="margin-top:6px">고객 이름·연락처: 환수중(분할납부중 포함) <b>' + open + '명은 가림 없이</b> 저장하고, 환수완료·비대상·포기 <b>' + closed + '명은 가림 규칙</b>(이름 가운데 글자, 연락처 끝 4자리)으로 저장해요. 환수중이던 고객이 종결되면 원문은 자동으로 지워지고 가려진 값만 남아요.' + (off ? ' <b class="red">서버 설정 17을 돌리기 전에는 모두 가려서 저장돼요.</b>' : "") + "</div>";
+}
+{ const _d = makeDemoAPI; makeDemoAPI = function(){
+  const a = _d.apply(this, arguments), ol = a.load;
+  a.load = async function(){ const d = await ol.apply(this, arguments); d.gifts = (d.gifts || []).map(g => applyGiftPii(g, g.status === "환수중" ? demoPiiOf(g) : null)); d.caps = Object.assign({}, d.caps, { pii: true }); return d; };
+  return a;
+}; }
+{ const _l = makeLiveAPI; makeLiveAPI = function(){
+  const a = _l.apply(this, arguments), ol = a.load, oi = a.giftImport;
+  a.load = async function(){
+    const d = await ol.apply(this, arguments), r = await fetchOptional("gift_pii", "gift_id"), map = {}; (r.data || []).forEach(x => { map[x.gift_id] = x; });
+    d.caps = Object.assign({}, d.caps, { pii: !!r.ok }); d.gifts = (d.gifts || []).map(g => applyGiftPii(g, map[g.id])); return d;
+  };
+  a.giftImport = async function(items, opt){
+    const res = await oi.apply(this, arguments);
+    if (S.caps && S.caps.pii){
+      const rows = (items || []).filter(it => it.kind !== "link" && it.fields && it.fields.name_full).map(it => ({ gift_id: it.id, name_full: it.fields.name_full, phone_full: it.fields.phone_full || "" }));
+      for (let i = 0; i < rows.length; i += 300){ const { error } = await S.sb.from("gift_pii").upsert(rows.slice(i, i + 300), { onConflict: "gift_id" }); if (error) throw new Error("고객 정보(원문) 저장에 실패했어요: " + error.message); }
+    }
+    return res;
+  };
+  return a;
+}; }
 
 boot();
 
