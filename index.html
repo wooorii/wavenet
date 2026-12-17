@@ -5631,7 +5631,7 @@ if (typeof setInterval === "function") setInterval(vaultTick, 5000);
 
 /* ---------- v75: 관리 탭에 '거래처정보 열람 권한' 섹션 ---------- */
 function adminVault(){
-  if ((S.mode !== "demo" && !vaultOnline()) || !can.manage()) return "";
+  if (S.mode !== "demo" && !(S.caps && S.caps.vault)) return can.manage() ? vaultDiagCard() : ""; if ((S.mode !== "demo" && !vaultOnline()) || !can.manage()) return "";
   const rl = { admin: "관리자", editor: "처리 담당", viewer: "열람" }, others = S.members.filter(m => m.role !== "admin"), on = S.members.filter(m => m.role === "admin" || DEMO_VGRANT.has(m.email)).length;
   return '<div class="sec">거래처정보 열람 권한</div><div class="card form"><div class="muted small">허용한 사람에게만 왼쪽·상단 메뉴에 <b>거래처정보</b>가 보이고, 비밀번호를 확인한 뒤에 열 수 있어요. <b>관리자는 항상</b> 볼 수 있어요. 허용·해제는 거래처정보의 <b>열람 기록</b>에 남아요. 지금 <b>' + on + "명</b>이 열람할 수 있어요.</div>" +
     '<div class="tw" style="margin-top:10px"><table style="min-width:640px"><thead><tr><th class="l">아이디</th><th>이름</th><th>부서</th><th>권한</th><th>거래처정보 열람</th></tr></thead><tbody>' + S.members.map(m => '<tr><td class="l">' + esc(uid(m.email)) + "</td><td>" + esc(m.name || "") + "</td><td>" + esc(m.dept || "") + "</td><td>" + (rl[m.role] || esc(m.role)) + "</td><td>" + vaultGrantCell(m) + "</td></tr>").join("") + "</tbody></table></div>" +
@@ -6176,7 +6176,10 @@ function vaultAfterRender(){
 }
 { const _rt = renderTab; renderTab = function(){ const r = _rt.apply(this, arguments); try { vaultAfterRender(); } catch (e) { /* 화면은 계속 */ } return r; }; }
 { const _vs = vaultSeed; vaultSeed = () => { if (S.mode === "demo") _vs(); }; const _cs = contractSeed; contractSeed = () => { if (S.mode === "demo") _cs(); }; }
-{ const _ml = makeLiveAPI; makeLiveAPI = function(){ const a = _ml.apply(this, arguments), ol = a.load; a.load = async function(){ const d = await ol.apply(this, arguments); const r = await fetchOptional("vault_partners"); d.caps = Object.assign({}, d.caps, { vault: !!r.ok }); VS.allowed = false; if (r.ok){ try { const q = await S.sb.rpc("vault_ok"); VS.allowed = !q.error && q.data === true; } catch (e) { VS.allowed = false; } } return d; }; return a; }; }
+{ const _ml = makeLiveAPI; makeLiveAPI = function(){ const a = _ml.apply(this, arguments), ol = a.load; a.load = async function(){ const d = await ol.apply(this, arguments); VS.probeErr = ""; VS.allowed = false; let okT = false; try { const r = await S.sb.from("vault_partners").select("name").limit(1); okT = !r.error; if (r.error) VS.probeErr = r.error.message || "표를 읽지 못했어요"; } catch (e) { VS.probeErr = e.message || "표를 읽지 못했어요"; } d.caps = Object.assign({}, d.caps, { vault: okT }); if (okT){ try { const q = await S.sb.rpc("vault_ok"); VS.allowed = !q.error && q.data === true; if (q.error) VS.probeErr = q.error.message || "권한 확인 함수를 쓰지 못했어요"; } catch (e) { VS.allowed = false; VS.probeErr = e.message || "권한 확인 함수를 쓰지 못했어요"; } } return d; }; return a; }; }
+function vaultDiagCard(){
+  return '<div class="sec">거래처정보</div><div class="notice"><b>거래처정보 메뉴를 켜지 못했어요.</b> 서버에서 거래처정보 표를 읽지 못했거나 권한을 확인하지 못했어요. <b>SQL 20번(20_거래처정보.sql)을 실행</b>한 뒤 사이트에서 Ctrl+F5 하세요. 이미 실행했다면 아래 서버 응답을 알려 주세요.<div class="muted small" style="margin-top:6px">서버 응답: ' + esc(VS.probeErr || "(없음)") + "</div></div>";
+}
 
 boot();
 
