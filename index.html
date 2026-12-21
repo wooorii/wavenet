@@ -792,6 +792,14 @@ td.suit-flow{min-width:480px;max-width:620px}
 /* ===== v89: 서류 읽기 결과 ===== */
 .vl-tbl input[type=text]{height:32px;padding:0 8px}
 
+/* ===== v93: 영업자 계정 ===== */
+.ag-tbl{table-layout:fixed;width:100%;min-width:640px}
+.ag-tbl th,.ag-tbl td{vertical-align:middle}
+.ag-tbl th:nth-child(4),.ag-tbl td:nth-child(4){text-align:center}
+.ag-tbl tbody tr{height:54px}
+.ag-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ag-tbl .btn-small{height:32px;padding:0 12px;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -1199,7 +1207,7 @@ function matchSubNos(stmtRows, groups, partner){
 const S = { mode: "demo", sb: null, uid: null, user: null, role: null, member: null, channel: null,
   statements: [], lines: [], actions: [], members: [], taxRows: [], taxLog: [], cases: [], events: [], taxOK: true, legalOK: true, rows: [],
   tab: "overview", sel: { partner: "", date: "" }, caseId: 0, staged: [], sort: { key: "settle_date", dir: -1 },
-  f: { q: "", status: "", tax: "", legal: "", open: false, lp: "", lk: "" }, from: "overview", notes: {}, notesOK: false, noteDraft: {}, noteExp: {}, subStat: null, subLog: [], subServerOK: false, keepSub: true, normalLines: [], normalOK: false, lgPanel: null, grpMode: true, grpOpen: {}, scope: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true }, perm: { legalView: "all", dunUse: "action", planUse: "action", depView: "action", giftView: "all" }, corps: [], deposits: [], summaries: [], delLog: [], delCfg: { on: false, days: 90, notice: 7, since: "", includeMissing: false, giftDays: 60 }, holds: [], demoOffset: 0, doneTab: "stmt", doneQ: "", doneChip: "", depQ: "", depCorp: "", depFrom: "", depTo: "", autoRunUser: "", acked: {}, ackedFor: "", wmDefault: false, costs: [], costSel: "", costQ: "", costChip: "", costHidden: false, costDraft: null, retention: { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0 }, giftArchive: [], retLog: [], retPreview: null, retArch: null, retIncl: false, gifts: [], giftRules: [], giftTab: "dash", giftId: "", giftQ: "", giftF: { status: "", team: "", reason: "", chip: "", agent: "" }, giftStaged: null, giftWm: false, agents: [], agMode: "team", vq: "", logQ: "", gmEdit: "", caps: {}, nwLog: [], calMonth: "", calPartner: "", calDate: "", calOpen: false, calLayers: { dun: true, plan: true, pay: false }, alertRules: [], alertUser: "", alertDelay: null, alertToast: [], alertMore: 0, snooze: {}, dunning: [], dunSel: "", dunQ: "", dunChip: "", dunSort: "gap", dunHidden: false, dunDraft: null, plans: [], planCfg: { maxDays: 30, maxExt: 1 }, planDraft: null, reqCtx: null, noticeOpen: false, bellOpen: false, bellAll: false, legalEditOK: false, editEv: 0, tf: { status: "", q: "" }, phoneOK: false, aging: 30, dirty: false };
+  f: { q: "", status: "", tax: "", legal: "", open: false, lp: "", lk: "" }, from: "overview", notes: {}, notesOK: false, noteDraft: {}, noteExp: {}, subStat: null, subLog: [], subServerOK: false, keepSub: true, normalLines: [], normalOK: false, lgPanel: null, grpMode: true, grpOpen: {}, scope: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true }, perm: { legalView: "all", dunUse: "action", planUse: "action", depView: "action", giftView: "all" }, corps: [], deposits: [], summaries: [], delLog: [], delCfg: { on: false, days: 90, notice: 7, since: "", includeMissing: false, giftDays: 60 }, holds: [], demoOffset: 0, doneTab: "stmt", doneQ: "", doneChip: "", depQ: "", depCorp: "", depFrom: "", depTo: "", autoRunUser: "", acked: {}, ackedFor: "", wmDefault: false, costs: [], costSel: "", costQ: "", costChip: "", costHidden: false, costDraft: null, retention: { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0, tax_gate_on: 1, tax_gate_from: 0 }, giftArchive: [], retLog: [], retPreview: null, retArch: null, retIncl: false, gifts: [], giftRules: [], giftTab: "dash", giftId: "", giftQ: "", giftF: { status: "", team: "", reason: "", chip: "", agent: "" }, giftStaged: null, giftWm: false, agents: [], agMode: "team", vq: "", logQ: "", gmEdit: "", caps: {}, nwLog: [], calMonth: "", calPartner: "", calDate: "", calOpen: false, calLayers: { dun: true, plan: true, pay: false }, alertRules: [], alertUser: "", alertDelay: null, alertToast: [], alertMore: 0, snooze: {}, dunning: [], dunSel: "", dunQ: "", dunChip: "", dunSort: "gap", dunHidden: false, dunDraft: null, plans: [], planCfg: { maxDays: 30, maxExt: 1 }, planDraft: null, reqCtx: null, noticeOpen: false, bellOpen: false, bellAll: false, legalEditOK: false, editEv: 0, tf: { status: "", q: "" }, phoneOK: false, aging: 30, dirty: false };
 try { S.aging = Number(localStorage.getItem("agingDays")) || 30; } catch (e) {}
 let API = null;
 const todayISO = () => { const d = new Date(); try { d.setDate(d.getDate() + (S.demoOffset || 0)); } catch (e) { /* 초기화 전 */ } return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
@@ -1337,7 +1345,7 @@ function makeDemoAPI(){
   /* v23: 영업자 목록 (예시: 일부러 두 명은 빼 둠 → '미등록 영업자' 시연, 한 명은 담당 건 없음) */
   const agents = [["영업지원팀", "김하준", "과장(팀장)"], ["영업지원팀", "박서연", "대리"], ["영업지원팀", "이도윤", "사원"], ["영업지원팀", "서윤아", "사원"], ["천안영업팀", "최지우", "대리"], ["천안영업팀", "정민재", "사원"], ["시흥영업1팀", "오세린", "대리"]].map((x, i) => ({ id: i + 1, team: x[0], name: x[1], rank: x[2] })); let agid = agents.length;
   /* v31: 보유 기간 · 정리 · 입금 내역 보관함 */
-  const retention = { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0 }, giftArchive = [], retLog = []; let arcid = 0, lgid = 0;
+  const retention = { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0, tax_gate_on: 1, tax_gate_from: 0 }, giftArchive = [], retLog = []; let arcid = 0, lgid = 0;
   return {
     async saveRetention(p){ if (S.role !== "admin") throw new Error("보유 기간 설정은 관리자만 할 수 있어요."); Object.keys(p).forEach(k => { if (k in retention) retention[k] = Number(p[k]); }); },
     async giftCleanup(dry, incl){
@@ -1411,7 +1419,7 @@ function makeDemoAPI(){
     async fixDeposit(id, payer, corp){ const a = ac.find(x => x.id === id); if (!a) throw new Error("기록을 찾을 수 없어요."); a.payer = payer; a.corp = corp; },
     async runAutoDelete(today){
       if (!delCfg.on) return { stmts: 0, deposits: 0, notes: 0 };
-      const rows = computeRows(st, ln, ac, tax, today, nl).filter(r => r.unresolved === 0 && (r.status === "회수완료" || r.status === "상계완료"));
+      const rows = computeRows(st, ln, ac, tax, today, nl).filter(r => isDone(r));
       const targets = rows.filter(r => doneCalc(r, ac, cs, notes, holds, delCfg, today).state === "삭제 대기");
       let nDep = 0, nNote = 0; const partners = new Set();
       targets.forEach(r => {
@@ -1864,7 +1872,7 @@ function sortedRows(){
   const r = S.rows.filter(x => {
     if (FEAT.completed && isDone(x)) return false;
     if (S.f.wm && !x.web_missing) return false;
-    if (S.f.status && x.status !== S.f.status) return false;
+    if (S.f.status === "taxwait" ? !taxHold(x) : (S.f.status && x.status !== S.f.status)) return false;
     if (S.f.open && !(x.unresolved > 0)) return false;
     if (q && !x.partner.toLowerCase().includes(q)) return false;
     if (S.f.tax && x.tax_type !== S.f.tax) return false;
@@ -1892,7 +1900,7 @@ function overviewTable(){
   return note + '<div class="tw"><table style="min-width:1040px"><thead><tr>' + th("settle_date", "정산일", "l") + th("partner", "업체", "l") + taxHead + (showTax ? th("tax_status", "세금계산서") : "") + th("claw_sum", "환수금", "n") + th("normal_sum", "일반정산금", "n") + th("unresolved", "미해결 잔액", "n") + th("status", "상태") + th("age", "경과") + (showLegal ? legalHead : "") + "</tr></thead><tbody>" +
     (rows.length ? rows.map(r => {
       const lc = showLegal ? legalOf(r) : null;
-      return '<tr class="click' + (S.lgPanel && S.lgPanel.partner === r.partner && S.lgPanel.date === r.settle_date ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l muted">' + r.settle_date + '</td><td class="l"><b>' + esc(r.partner) + '</b> ' + wmBadge(r) + agentBadge(r.partner) + '</td><td class="muted">' + esc(r.tax_type) + "</td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + '<td class="n">' + mny(r.claw_sum) + '</td><td class="n muted">' + mny(r.normal_sum) + '</td><td class="n"><b>' + mny(r.unresolved) + "</b></td><td>" + badge(r.status) + "</td>" + ageCell(r) +
+      return '<tr class="click' + (S.lgPanel && S.lgPanel.partner === r.partner && S.lgPanel.date === r.settle_date ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l muted">' + r.settle_date + '</td><td class="l"><b>' + esc(r.partner) + '</b> ' + wmBadge(r) + agentBadge(r.partner) + '</td><td class="muted">' + esc(r.tax_type) + "</td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + '<td class="n">' + mny(r.claw_sum) + '</td><td class="n muted">' + mny(r.normal_sum) + '</td><td class="n"><b>' + mny(r.unresolved) + "</b></td><td>" + statusBadge(r) + "</td>" + ageCell(r) +
         (showLegal ? "<td>" + legalBtn(r, lc) + "</td>" : "") + "</tr>";
     }).join("") : '<tr><td colspan="' + cols + '" class="empty">조건에 맞는 정산서가 없어요.</td></tr>') + "</tbody></table></div>";
 }
@@ -1912,7 +1920,7 @@ function vOverview(){
     (S.taxOK ? "" : setupNote("세금계산서 상태 칸이 아직 설정되지 않았어요.")) +
     '<div class="kpis">' + kp(" navy", "아직 못 받은 금액", won(total), "미해결 정산서 " + open.length + "건") + kp("", "최근 정산일 환수금", won(latestSum), latest ? mmdd(latest) + " 정산" : "") + kp("", "진행 중인 정산서", open.length + "건", "전체 " + rows.length + "건 중") +
     kp("", S.aging + "일 넘게 미해결", '<span class="red">' + aged.length + "건</span>", "") + "</div>" +
-    giftStrip() + '<section class="card panel"><div class="panel-h"><div class="chips">' + chip("", "전체", rows.length) + chip("이월중", "이월중", cnt("이월중")) + (CONFIG.CHAIN ? chip("이월됨", "이월됨", cnt("이월됨")) : "") + chip("일부회수", "일부회수", cnt("일부회수")) + (FEAT.completed ? "" : chip("회수완료", "회수완료", cnt("회수완료")) + chip("상계완료", "상계완료", cnt("상계완료"))) + wmChip(rows) + "</div>" +
+    giftStrip() + '<section class="card panel"><div class="panel-h"><div class="chips">' + chip("", "전체", rows.length) + chip("이월중", "이월중", cnt("이월중")) + (CONFIG.CHAIN ? chip("이월됨", "이월됨", cnt("이월됨")) : "") + chip("일부회수", "일부회수", cnt("일부회수")) + taxWaitChip(rows, chip) + (FEAT.completed ? "" : chip("회수완료", "회수완료", cnt("회수완료")) + chip("상계완료", "상계완료", cnt("상계완료"))) + wmChip(rows) + "</div>" +
     '<div class="row"><span class="seg" role="group" aria-label="보기 방식"><button class="seg-b' + (S.grpMode ? " on" : "") + '" data-act="grpmode" data-v="1">업체별 합계</button><button class="seg-b' + (!S.grpMode ? " on" : "") + '" data-act="grpmode" data-v="0">정산서별</button></span><label class="muted small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="fop"' + (S.f.open ? " checked" : "") + "> 미해결만</label>" +
     '<label class="muted small">장기 기준 <input type="number" id="fag" min="1" style="width:70px;height:36px" value="' + S.aging + '"> 일</label></div></div><div id="ovTable">' + overviewTable() + "</div></section>" +
     '<p class="muted small">행을 누르면 업체조회로 이동해요. ▸를 누르면 업체의 주차별 정산서가 펼쳐지고, 환수가 끝난 정산서는 완료 메뉴에서 볼 수 있어요. 법률진행 칸의 버튼은 이동하지 않고 오른쪽에 진행 이력이 나와요. 세금계산서 칸은 눌러서 바로 바꿀 수 있고, 원천세는 미해당이에요. 총합계 = 환수금 − 일반정산금, 미해결 잔액 = 총합계 − 차감 − 입금</p>';
@@ -2101,7 +2109,7 @@ function vUpload(){
     });
     h += "</div>";
   });
-  if (S.staged.some(f => f.groups && f.groups.some(g => g.lines.length || (CONFIG.CHAIN && g.normalCount)))) h += '<div class="row"><button class="btn-main" data-act="savestaged">저장하기</button><button class="btn-line" data-act="clearstaged">취소(화면 비우기)</button></div>';
+  if (S.staged.some(f => f.error || (f.groups && f.groups.some(g => g.lines.length || (CONFIG.CHAIN && g.normalCount))))) h += stagedBar() + '<div class="row"><button class="btn-main" data-act="savestaged">저장하기</button><button class="btn-line" data-act="clearstaged">취소(화면 비우기)</button></div>';
   return h;
 }
 function bindDrop(){
@@ -2126,26 +2134,42 @@ async function handleFiles(files){
   }
   renderTab();
 }
+const stagedSaveable = g => !!(g.lines.length || (CONFIG.CHAIN && g.normalCount));
+const stagedDup = g => S.rows.some(r => r.partner === g.partner && r.settle_date === g.settleDate);
+function stagedDups(){ const out = []; S.staged.forEach(f => (f.groups || []).forEach(g => { if (stagedSaveable(g) && stagedDup(g)) out.push(g); })); return out; }
+/* 저장 전 점검: 하나라도 남아 있으면 아무것도 저장하지 않아요 (일부만 저장되어 나중에 덮어쓰기를 다시 눌러야 하는 일을 막아요) */
+function stagedIssues(){
+  const out = [], seen = new Map();
+  S.staged.forEach(f => {
+    if (f.error){ out.push({ f: f.name, m: "파일을 읽지 못했어요: " + f.error }); return; }
+    (f.groups || []).forEach(g => {
+      if (!stagedSaveable(g)) return;   /* 환수 건이 없는 정산서는 오류가 아니라 '저장하지 않아요' */
+      const tag = g.partner + " " + g.settleDate;
+      if (!g.taxType) out.push({ f: f.name, m: tag + ": 세무유형을 선택하세요." });
+      if (g.clawSum < 0 || g.lines.some(l => l.amount < 0)) out.push({ f: f.name, m: tag + ": 환수 금액이 음수(−)로 읽혔어요. 정산금액 칸을 잘못 읽었을 수 있어요." });
+      if (stagedDup(g) && !g.overwrite) out.push({ f: f.name, m: tag + ": 이미 등록되어 있어요. 덮어쓰기를 체크하세요. (위의 [모두 덮어쓰기]로 한 번에 할 수 있어요)" });
+      const key = g.partner + "|" + g.settleDate; if (seen.has(key)) out.push({ f: f.name, m: tag + ": 같은 업체·정산일이 이번에 두 번 올라왔어요. (" + seen.get(key) + " 파일과 겹쳐요) 한쪽을 빼 주세요." }); else seen.set(key, f.name);
+    });
+  });
+  return out;
+}
+function stagedBar(){
+  const dups = stagedDups(), iss = stagedIssues(); let h = "";
+  if (dups.length) h += '<div class="card form"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><div><b>이미 등록된 정산서 ' + dups.length + '건</b> <span class="muted small">덮어쓰기 ' + dups.filter(g => g.overwrite).length + '건 선택됨</span></div><div class="row" style="gap:8px"><button class="btn-main btn-small" data-act="owall" data-m="1">모두 덮어쓰기</button><button class="btn-line btn-small" data-act="owall" data-m="0">모두 해제</button></div></div><div class="muted small" style="margin-top:4px">덮어써도 처리기록·세금계산서 상태는 유지돼요. 이미 등록된 정산서는 모두 덮어쓰기로 정해야 저장돼요.</div></div>';
+  if (iss.length) h += '<div class="card form stg-issues"><b class="red">저장하기 전에 해결할 것 ' + iss.length + '가지</b><ul style="margin:8px 0 0 18px;padding:0">' + iss.slice(0, 30).map(x => "<li><b>" + esc(x.f) + "</b> · " + esc(x.m) + "</li>").join("") + (iss.length > 30 ? "<li>… 외 " + (iss.length - 30) + "가지</li>" : "") + '</ul><div class="muted small" style="margin-top:6px">하나라도 남아 있으면 <b>아무것도 저장하지 않아요.</b> 모두 해결되면 한 번에 저장돼요.</div></div>';
+  return h;
+}
 async function saveStaged(){
-  const todo = [];
-  for (const f of S.staged) for (const g of (f.groups || [])) if (g.lines.length || (CONFIG.CHAIN && g.normalCount)) todo.push(g);
+  const todo = []; for (const f of S.staged) for (const g of (f.groups || [])) if (stagedSaveable(g)) todo.push(g);
+  const issues = stagedIssues();
+  if (issues.length){ openModal('<h3>아직 저장하지 않았어요</h3><p class="muted small" style="margin:0 0 8px">해결할 것이 <b>' + issues.length + '가지</b> 남아 있어요. 하나라도 남아 있으면 일부만 저장되는 일이 없도록 <b>아무것도 저장하지 않아요.</b></p><ul style="margin:0 0 12px 18px;padding:0;max-height:46vh;overflow:auto">' + issues.slice(0, 40).map(x => "<li><b>" + esc(x.f) + "</b> · " + esc(x.m) + "</li>").join("") + '</ul><div class="row" style="justify-content:flex-end"><button class="btn-main" data-act="modalcancel">확인</button></div>'); return; }
   if (!todo.length){ toast("저장할 환수 건이 없어요. (금액이 음수인 환수 줄이 있는 정산서만 저장해요)", true); return; }
-  for (const g of todo){
-    if (!g.taxType){ toast(g.partner + ": 세무유형을 선택하세요.", true); return; }
-    if (g.clawSum < 0 || g.lines.some(l => l.amount < 0)){ toast(g.partner + ": 환수 금액이 음수(−)로 읽혔어요. 정산금액 칸을 잘못 읽었을 수 있어요. 파일 이름 아래 '읽은 제목(열)'을 확인하세요. (저장하지 않았어요)", true); return; }
-    const ex = S.rows.find(r => r.partner === g.partner && r.settle_date === g.settleDate);
-    if (ex && !g.overwrite){ toast(g.partner + " " + g.settleDate + ": 이미 등록되어 있어요. '덮어쓰기'를 체크하거나 취소하세요.", true); return; }
-  }
-  let ok = 0;
-  for (const g of todo){
-    const stmt = { partner: g.partner, settle_date: g.settleDate, tax_type: g.taxType, normal_sum: Math.round(g.normalSum), claw_sum: g.lines.reduce((t, l) => t + Math.round(l.amount), 0), line_count: g.lines.length }; if (FEAT.webmiss) stmt.web_missing = !!g.webMissing;
-    const lines = g.lines.map(l => Object.assign({ src_no: l.src_no, customer_mask: l.customer_mask, phone_mask: S.phoneOK && l.phone ? l.phone : null, product: l.product, open_date: l.open_date || null, term_date: l.term_date || null, rate_pct: l.rate_pct, amount: Math.round(l.amount), note: l.note, agent: l.agent || null, svc_no: l.svc_no || null }, (S.subServerOK && S.keepSub && l.sub_no) ? { sub_no: l.sub_no } : {}));
-    try { await API.saveStatement(stmt, lines, g.overwrite, S.normalOK ? g.normalLines : undefined); ok++; } catch (e) { toast(g.partner + " 저장 실패: " + e.message, true); break; }
-  }
-  if (ok === todo.length){ S.staged = []; toast(ok + "개 정산서를 저장했어요. 파일 내용은 화면에서 지웠어요."); }
+  let ok = 0, failed = null; const saved = new Set();
+  for (const g of todo){ const stmt = { partner: g.partner, settle_date: g.settleDate, tax_type: g.taxType, normal_sum: Math.round(g.normalSum), claw_sum: g.lines.reduce((t, l) => t + Math.round(l.amount), 0), line_count: g.lines.length }; if (FEAT.webmiss) stmt.web_missing = !!g.webMissing; const lines = g.lines.map(l => Object.assign({ src_no: l.src_no, customer_mask: l.customer_mask, phone_mask: S.phoneOK && l.phone ? l.phone : null, product: l.product, open_date: l.open_date || null, term_date: l.term_date || null, rate_pct: l.rate_pct, amount: Math.round(l.amount), note: l.note, agent: l.agent || null, svc_no: l.svc_no || null }, (S.subServerOK && S.keepSub && l.sub_no) ? { sub_no: l.sub_no } : {})); try { await API.saveStatement(stmt, lines, g.overwrite, S.normalOK ? g.normalLines : undefined); ok++; saved.add(g); } catch (e) { failed = { g, e }; break; } }
+  if (!failed){ const skipped = S.staged.reduce((t, f) => t + (f.groups || []).filter(g => !stagedSaveable(g)).length, 0); S.staged = []; toast(ok + "개 정산서를 저장했어요. 파일 내용은 화면에서 지웠어요." + (skipped ? " (환수 건이 없어 저장하지 않은 정산서 " + skipped + "개)" : "")); }
+  else { S.staged.forEach(f => { f.groups = (f.groups || []).filter(g => !saved.has(g)); }); S.staged = S.staged.filter(f => f.error || (f.groups && f.groups.length)); toast(failed.g.partner + " " + failed.g.settleDate + " 저장 실패: " + failed.e.message + (ok ? " · 앞서 저장된 " + ok + "개는 목록에서 뺐어요(다시 저장해도 중복되지 않아요). 남은 건을 확인하고 다시 저장하세요." : " · 아무것도 저장되지 않았어요."), true); }
   await reload(); renderTab();
 }
-
 /* ---------- 법률진행 ---------- */
 function evLine(e, cur){
   const canEdit = S.legalEditOK && !!e.id && can.legalEdit();
@@ -2294,13 +2318,14 @@ function vAdmin(){
     adminV48() +
     adminV32() +
     adminV31() +
+    adminTaxGate() +
     adminV23() +
     adminV22() +
     adminV19() +
     adminV17() +
     adminVault() +
     '<div class="sec">사용자</div><div class="card tw"><table style="min-width:860px"><thead><tr><th class="l">아이디</th><th>이름</th><th>부서</th><th>권한</th><th>거래처정보</th><th>관리</th></tr></thead><tbody>' +
-    S.members.map(m => { const self = S.user && m.email === S.user.email; return '<tr><td class="l">' + esc(uid(m.email)) + (self ? ' <span class="badge b-sky" style="padding:1px 8px">나</span>' : "") + "</td><td>" + esc(m.name || "") + "</td><td>" + esc(m.dept || "") + "</td><td>" + ({ admin: "관리자", editor: "처리 담당", viewer: "열람" }[m.role] || esc(m.role)) + '</td><td>' + vaultGrantCell(m) + '</td><td><button class="btn-line btn-small" data-act="pwreset" data-email="' + esc(m.email) + '">비밀번호 초기화</button> ' + (self ? "" : '<button class="btn-line btn-small btn-danger" data-act="deluser" data-email="' + esc(m.email) + '">삭제</button>') + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+    S.members.map(m => { const self = S.user && m.email === S.user.email; return '<tr><td class="l">' + esc(uid(m.email)) + (self ? ' <span class="badge b-sky" style="padding:1px 8px">나</span>' : "") + "</td><td>" + esc(m.name || "") + (agentOfMember(m) ? ' <span class="badge b-sky" style="padding:1px 8px">영업자</span>' : "") + "</td><td>" + esc(m.dept || "") + "</td><td>" + ({ admin: "관리자", editor: "처리 담당", viewer: "열람" }[m.role] || esc(m.role)) + '</td><td>' + vaultGrantCell(m) + '</td><td><button class="btn-line btn-small" data-act="pwreset" data-email="' + esc(m.email) + '">비밀번호 초기화</button> ' + (self ? "" : '<button class="btn-line btn-small btn-danger" data-act="deluser" data-email="' + esc(m.email) + '">삭제</button>') + "</td></tr>"; }).join("") + "</tbody></table></div>" +
     (S.mode === "live" && !CONFIG.ID_DOMAIN ? setupNote("계정을 만들려면 설정 파일의 ID_DOMAIN을 먼저 정해야 해요.") : "") +
     '<div class="card form"><b>계정 만들기</b> <span class="muted small">· 로그인 계정과 권한이 한 번에 만들어져요</span><div class="grid-f" style="margin-top:12px"><div><label class="f" for="me">아이디</label><input type="text" id="me" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="영문 소문자·숫자 3자 이상"></div>' +
     '<div><label class="f" for="mp">초기 비밀번호 (8자 이상)</label><input type="text" id="mp" autocomplete="off" spellcheck="false" placeholder="직접 입력하거나 만들기"></div><div><label class="f" for="mn">이름</label><input type="text" id="mn"></div>' +
@@ -2939,6 +2964,14 @@ async function v17Act(a, el){
     case "vlinc": { const st = S.vl; if (!st) return true; const k = d.k; if (st.inc.has(k)) st.inc.delete(k); else st.inc.add(k); vlRender(); return true; }
     case "vlapply": await vlApply(); return true;
     case "vlcancel": S.vl = null; closeModal(); return true;
+    case "taxgatesave": {
+      if (S.role !== "admin"){ toast("설정은 관리자만 할 수 있어요.", true); return true; }
+      const on = (($("#tgon") || {}).value) === "0" ? 0 : 1, f = String((($("#tgfrom") || {}).value) || "").trim(), days = f ? daysBetween("2000-01-01", f) : 0;
+      if (f && !(days > 0 && days <= 36500)){ toast("적용 시작 정산일을 확인하세요.", true); return true; }
+      await API.saveRetention({ tax_gate_on: on, tax_gate_from: days }); await reload(); renderTab();
+      toast(on ? "세금계산서 승인 확인을 켰어요." + (f ? " (" + f + " 이후 정산서에 적용)" : " (모든 정산서에 적용)") : "세금계산서 승인 확인을 껐어요. 환수가 끝나면 바로 완료로 넘어가요."); return true;
+    }
+    case "owall": { const on = d.m === "1"; S.staged.forEach(f => (f.groups || []).forEach(g => { if (stagedSaveable(g) && stagedDup(g)) g.overwrite = on; })); renderTab(); toast(on ? "이미 등록된 정산서를 모두 덮어쓰기로 선택했어요." : "덮어쓰기 선택을 모두 해제했어요."); return true; }
     case "vaultbulkhelp": openModal('<h3 style="margin:0 0 8px">서류 폴더 만드는 방법</h3><div class="muted small" style="margin-bottom:8px">폴더를 올리면 <b>폴더 이름으로 업체</b>를, <b>파일 이름으로 서류 종류</b>를 알아서 나눠요. 올리기 전에 미리보기에서 바꿀 수 있어요.</div><pre class="vault-tree">서류모음/                  ← 이 폴더를 올려요\n├─ 가나다통신/             ← 업체 이름 (앱의 업체 이름과 같게)\n│   ├─ 사업자등록증.pdf    ← 사업자 · 등록증\n│   ├─ 신분증.jpg          ← 신분증 · 주민 · 운전면허 · 여권\n│   ├─ 통장사본.png        ← 통장 · 계좌\n│   └─ 계약서.pdf          ← 그 밖의 파일은 기타 서류\n└─ 라마바상사/\n    └─ 사업자등록증.png</pre><div class="muted small"><b>필수 서류</b> — 세금계산서 업체(정발행·역발행): 사업자등록증 · 신분증 · 통장 사본 3종 / 원천세 업체: 신분증 · 통장 사본 2종<br>· 이미지(png·jpg·gif·webp)와 PDF만 올라가요 (파일당 12MB 이하)<br>· 같은 종류가 이미 있으면 새 파일로 <b>교체</b>돼요<br>· 한 업체만 올릴 때는 그 업체를 열어 <b>[폴더 올리기]</b>를 누르면 폴더 이름과 상관없이 그 업체로 들어가요<br>· 신분증은 <b>주민등록번호 뒷자리를 가린 사본</b>으로 올려 주세요</div><div style="margin-top:12px"><button class="btn-main" data-act="vaultdocclose">닫기</button></div>'); return true;
     case "vaultbulkset": vaultBulkSet(Number(d.bi), d.f, d.v); return true;
     case "vaultbulkcancel": S.vaultBulk = null; closeModal(); return true;
@@ -3122,7 +3155,13 @@ const PERM_ITEMS = [["legalView", "법률진행 열람", [["all", "로그인한 
 const SCOPE_PRESETS = { now: { cal: true }, base: { cal: true, normal: true, legal: true, alerts: true }, all: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true } };
 
 /* ---------- 완료 판단·보관 기간 ---------- */
-const isDone = r => r.unresolved === 0 && (r.status === "회수완료" || r.status === "상계완료");
+const isPaid = r => r.unresolved === 0 && (r.status === "회수완료" || r.status === "상계완료");
+const taxGateRawOn = () => !(S.retention && S.retention.tax_gate_on != null && Number(S.retention.tax_gate_on) === 0);
+const taxGateOn = () => taxGateRawOn() && S.taxOK !== false;
+const taxGateFrom = () => { const n = Number(S.retention && S.retention.tax_gate_from) || 0; return n > 0 ? addDaysISO("2000-01-01", n) : ""; };
+const taxWait = r => taxGateOn() && r.tax_type !== "원천세" && r.tax_status !== "승인" && !(taxGateFrom() && r.settle_date < taxGateFrom());
+const taxHold = r => isPaid(r) && taxWait(r);
+const isDone = r => isPaid(r) && !taxWait(r);
 function doneCalc(r, actions, cases, notes, holds, cfg, today){
   const acts = actions.filter(a => a.partner === r.partner && a.settle_date === r.settle_date), ded = acts.filter(a => a.kind === KIND_DED), pay = acts.filter(a => a.kind === KIND_PAY);
   let type, date;
@@ -3154,7 +3193,7 @@ function grpTaxCell(g){
 }
 function ovRow(r, cls, showTax, showLegal){
   const lc = showLegal ? legalOf(r) : null;
-  return '<tr class="click' + (cls ? " " + cls : "") + (S.lgPanel && S.lgPanel.partner === r.partner && S.lgPanel.date === r.settle_date ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l muted">' + r.settle_date + '</td><td class="l"><b>' + esc(r.partner) + '</b> ' + wmBadge(r) + '</td><td class="muted">' + esc(r.tax_type) + "</td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + '<td class="n">' + mny(r.claw_sum) + '</td><td class="n muted">' + mny(r.normal_sum) + '</td><td class="n"><b>' + mny(r.unresolved) + "</b></td><td>" + badge(r.status) + "</td>" + ageCell(r) + (showLegal ? "<td>" + legalBtn(r, lc) + "</td>" : "") + "</tr>";
+  return '<tr class="click' + (cls ? " " + cls : "") + (S.lgPanel && S.lgPanel.partner === r.partner && S.lgPanel.date === r.settle_date ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l muted">' + r.settle_date + '</td><td class="l"><b>' + esc(r.partner) + '</b> ' + wmBadge(r) + '</td><td class="muted">' + esc(r.tax_type) + "</td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + '<td class="n">' + mny(r.claw_sum) + '</td><td class="n muted">' + mny(r.normal_sum) + '</td><td class="n"><b>' + mny(r.unresolved) + "</b></td><td>" + statusBadge(r) + "</td>" + ageCell(r) + (showLegal ? "<td>" + legalBtn(r, lc) + "</td>" : "") + "</tr>";
 }
 function grpRow(g, showTax, showLegal){
   const open = !!S.grpOpen[g.partner], n = g.rows.length, p = esc(g.partner), lgOn = !!S.lgPanel && S.lgPanel.partner === g.partner;
@@ -3169,7 +3208,7 @@ function grpRow(g, showTax, showLegal){
   const planned = FEAT.plans ? g.rows.filter(r => S.plans.some(q => q.partner === r.partner && q.settle_dates.includes(r.settle_date) && ["진행", "불이행"].includes(planInfo(q).status))) : [];
   const ageTd = n === 1 ? ageCell(g.rows[0]) : '<td class="' + (g.age != null && g.age >= S.aging ? "old" : "muted") + '">' + (g.age == null ? "" : g.age + "일") + (planned.length ? ' <span class="badge b-sky">약정 ' + planned.length + "</span>" : "") + "</td>";
   return '<tr class="click grp' + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + '</button> <span class="muted small">' + n + "건" + (g.nOpen && g.nOpen !== n ? " · 미해결 " + g.nOpen : "") + '</span></td><td class="l"><b>' + p + '</b> ' + wmBadgeG(g) + '</td><td class="muted">' + (types.length > 1 ? "혼합" : esc(types[0])) + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") +
-    '<td class="n">' + mny(g.claw_sum) + '</td><td class="n muted">' + mny(g.normal_sum) + '</td><td class="n"><b>' + mny(g.unresolved) + "</b></td><td>" + badge(g.status) + "</td>" + ageTd + lg + "</tr>";
+    '<td class="n">' + mny(g.claw_sum) + '</td><td class="n muted">' + mny(g.normal_sum) + '</td><td class="n"><b>' + mny(g.unresolved) + "</b></td><td>" + (badge(g.status) + (g.rows.some(taxHold) ? ' <span class="badge b-amber">세금계산서 대기' + (g.rows.filter(taxHold).length > 1 ? ' ' + g.rows.filter(taxHold).length : '') + '</span>' : '')) + "</td>" + ageTd + lg + "</tr>";
 }
 function overviewTable(){
   const rows = sortedRows(), showLegal = S.legalOK && can.legal(), showTax = S.taxOK, grouped = S.grpMode;
@@ -3199,7 +3238,7 @@ function partnerSummaryHtml(mine){
 function weekCardsHtml(mine, cur){
   const card = r => {
     const done = FEAT.completed && isDone(r), lc = S.legalOK ? S.cases.find(c => c.partner === r.partner && c.settle_date === r.settle_date) : null, di = done ? doneInfo(r) : null, sel = r.settle_date === cur.settle_date;
-    return '<button class="wk' + (sel ? " sel" : "") + (done ? " done" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '" aria-pressed="' + sel + '"><div class="wk-h"><b>' + mmdd(r.settle_date) + " 정산</b><span class=\"muted small\">" + esc(r.tax_type) + "</span>" + wmBadge(r) + (done ? '<span class="badge b-green">' + esc(di.type) + "</span>" : badge(r.status)) + '</div><div class="wk-n"><span>환수금</span><b>' + fmt(r.claw_sum) + '</b></div><div class="wk-n"><span>일반 정산금</span><b>' + fmt(r.normal_sum) + '</b></div><div class="wk-n tot"><span>' + (done ? "남은 환수금" : "남은 환수금") + "</span><b>" + fmt(r.unresolved) + '</b></div><div class="wk-f">' + (r.age != null ? r.age + "일 경과" : (done ? "완료 " + shortMD(di.date) : "")) + (lc ? ' <span class="badge b-sky">' + STAGES[lc.stage] + "</span>" : "") + (S.taxOK && r.tax_type !== "원천세" ? ' <span class="muted small">계산서 ' + esc(r.tax_status) + "</span>" : "") + "</div></button>";
+    return '<button class="wk' + (sel ? " sel" : "") + (done ? " done" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '" aria-pressed="' + sel + '"><div class="wk-h"><b>' + mmdd(r.settle_date) + " 정산</b><span class=\"muted small\">" + esc(r.tax_type) + "</span>" + wmBadge(r) + (done ? '<span class="badge b-green">' + esc(di.type) + "</span>" : statusBadge(r)) + '</div><div class="wk-n"><span>환수금</span><b>' + fmt(r.claw_sum) + '</b></div><div class="wk-n"><span>일반 정산금</span><b>' + fmt(r.normal_sum) + '</b></div><div class="wk-n tot"><span>' + (done ? "남은 환수금" : "남은 환수금") + "</span><b>" + fmt(r.unresolved) + '</b></div><div class="wk-f">' + (r.age != null ? r.age + "일 경과" : (done ? "완료 " + shortMD(di.date) : "")) + (lc ? ' <span class="badge b-sky">' + STAGES[lc.stage] + "</span>" : "") + (S.taxOK && r.tax_type !== "원천세" ? ' <span class="muted small">계산서 ' + esc(r.tax_status) + "</span>" : "") + "</div></button>";
   };
   return '<div class="sec">주차별 정산서 (' + mine.length + '건)</div><div class="wk-grid">' + mine.map(card).join("") + "</div>";
 }
@@ -3220,10 +3259,10 @@ function vDone(){
   h += '<div class="kpis">' + kp(" navy", "완료 정산서", rows.length + "건", "상계 " + rows.filter(r => r.di.type === "상계완료").length + " · 차감 " + rows.filter(r => r.di.type === "차감완료").length + " · 입금 " + rows.filter(r => r.di.type === "입금완료").length + " · 혼합 " + rows.filter(r => r.di.type === "혼합").length) +
     kp("", "회수·상계 금액", won(rows.reduce((t, r) => t + r.carry, 0)), "완료된 정산서의 총합계") + kp("", "삭제 예정·대기", '<span class="' + (soon ? "red" : "") + '">' + soon + "건</span>", cfg.on ? cfg.notice + "일 안에 삭제" : "자동 삭제 꺼짐") + kp("", "보류·제외", kept + "건", "법률진행·미처리 요청·보류") + "</div>" +
     '<section class="card panel"><div class="panel-h"><div class="chips">' + chip("", "전체") + chip("soon", "삭제 예정·대기") + chip("hold", "보류·제외") + '</div><label class="search"><input type="search" id="doneq" placeholder="업체 검색" aria-label="업체 검색" value="' + esc(S.doneQ) + '"></label></div>' +
-    (list.length ? '<div class="tw"><table style="min-width:900px"><thead><tr><th class="l">업체</th><th class="l">정산일</th><th>완료 유형</th><th>완료일</th><th class="n">환수금</th><th class="n">총합계</th><th>보관 상태</th><th>삭제 예정일</th>' + (can.manage() && cfg.on ? "<th></th>" : "") + "</tr></thead><tbody>" +
-      list.map(r => '<tr class="click" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l"><b>' + esc(r.partner) + '</b> ' + wmBadge(r) + '</td><td class="l muted">' + r.settle_date + '</td><td><span class="badge b-green">' + esc(r.di.type) + "</span></td><td>" + shortMD(r.di.date) + '</td><td class="n">' + fmt(r.claw_sum) + '</td><td class="n">' + mny(r.carry) + '</td><td><span class="badge ' + DONE_CLS[r.di.state] + '">' + esc(r.di.state) + "</span>" + (r.di.state === "보관" || r.di.state === "삭제 예정" ? ' <span class="muted small">D-' + r.di.left + "</span>" : "") + '</td><td class="muted">' + (cfg.on ? shortMD(r.di.due) : "-") + "</td>" +
+    (list.length ? '<div class="tw"><table style="min-width:900px"><thead><tr><th class="l">업체</th><th class="l">정산일</th><th>완료 유형</th><th>완료일</th><th>세금계산서</th><th class="n">환수금</th><th class="n">총합계</th><th>보관 상태</th><th>삭제 예정일</th>' + (can.manage() && cfg.on ? "<th></th>" : "") + "</tr></thead><tbody>" +
+      list.map(r => '<tr class="click" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l"><b>' + esc(r.partner) + '</b> ' + wmBadge(r) + '</td><td class="l muted">' + r.settle_date + '</td><td><span class="badge b-green">' + esc(r.di.type) + "</span></td><td>" + shortMD(r.di.date) + '</td><td>' + esc(r.tax_status || "-") + '</td><td class="n">' + fmt(r.claw_sum) + '</td><td class="n">' + mny(r.carry) + '</td><td><span class="badge ' + DONE_CLS[r.di.state] + '">' + esc(r.di.state) + "</span>" + (r.di.state === "보관" || r.di.state === "삭제 예정" ? ' <span class="muted small">D-' + r.di.left + "</span>" : "") + '</td><td class="muted">' + (cfg.on ? shortMD(r.di.due) : "-") + "</td>" +
         (can.manage() && cfg.on ? '<td><button class="btn-line btn-small" data-act="dhold" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '">' + (r.di.hold ? "보류 해제" : "삭제 보류") + "</button></td>" : "") + "</tr>").join("") + "</tbody></table></div>" : '<div class="empty">조건에 맞는 완료 정산서가 없어요.</div>') + "</section>" +
-    '<p class="muted small">줄을 누르면 업체조회로 이동해요. 법률진행 중인 정산서와 처리하지 않은 업무요청이 있는 업체는 자동 삭제에서 빠져요. 삭제할 때 입금 내역과 요약(업체·정산일·합계·완료 유형)은 남겨요.</p>';
+    '<p class="muted small">환수가 끝나고 <b>세금계산서가 승인</b>된 정산서(원천세는 환수가 끝나면)만 여기에 와요. 줄을 누르면 업체조회로 이동해요. 법률진행 중인 정산서와 처리하지 않은 업무요청이 있는 업체는 자동 삭제에서 빠져요. 삭제할 때 입금 내역과 요약(업체·정산일·합계·완료 유형)은 남겨요.</p>';
   return h;
 }
 function depositRows(){
@@ -3848,15 +3887,17 @@ function giftUnknownNote(st){
 /* ---------- 관리: 영업자 등록 (관리자만) ---------- */
 function adminV23(){
   if (!(FEAT.giftclaw && can.manage())) return "";
-  const st = agentStats(), teams = giftTeams(), unreg = st.filter(a => !a.registered);
-  return '<div class="sec">고객환수관리 · 영업자 관리</div><div class="card form"><p class="muted small" style="margin:0 0 10px">팀별로 영업자를 등록해 두면 고객 환수를 영업자별로 볼 수 있어요. 등록과 삭제는 관리자만 할 수 있고, 삭제해도 환수 건은 지워지지 않아요(미등록 영업자로 묶여요).</p>' +
-    (teams.length ? teams.map(t => '<div style="margin-bottom:10px"><b>' + esc(t) + '</b> <span class="muted small">' + S.agents.filter(a => a.team === t).length + '명</span><div class="chips" style="margin-top:6px">' + (S.agents.filter(a => a.team === t).map(a => '<span class="chip corp">' + esc(a.name) + (a.rank ? ' <span class="muted small">' + esc(a.rank) + "</span>" : "") + ' <button class="lnk danger" data-act="agdel" data-id="' + a.id + '" aria-label="' + esc(a.name) + ' 삭제">×</button></span>').join("") || '<span class="muted small">등록된 영업자가 없어요</span>') + "</div></div>").join("") : '<div class="muted">등록된 영업자가 없어요.</div>') + "</div>" +
-    '<div class="card form"><b>영업자 추가</b><div class="grid-f" style="margin-top:10px"><div><label class="f" for="agteam">팀</label><select id="agteam">' + teams.map(t => "<option>" + esc(t) + "</option>").join("") + '</select></div><div><label class="f" for="agnewteam">새 팀 이름 (목록에 없을 때)</label><input type="text" id="agnewteam" maxlength="30" placeholder="예: 평택영업팀"></div><div><label class="f" for="agname">이름</label><input type="text" id="agname" maxlength="20"></div><div><label class="f" for="agrank">직급 (선택)</label><input type="text" id="agrank" maxlength="20" placeholder="예: 대리"></div></div><div class="row" style="margin-top:12px"><button class="btn-main" style="height:44px" data-act="agadd">영업자 추가</button></div>' +
-    (unreg.length ? '<div style="margin-top:14px;border-top:1px dashed #E5E8EB;padding-top:10px"><b>미등록 영업자</b> <span class="muted small">환수 데이터에는 있는데 목록에 없는 사람 · 눌러서 바로 추가</span><div class="chips" style="margin-top:8px">' + unreg.map(a => '<button class="chip" data-act="agaddu" data-team="' + esc(a.team) + '" data-name="' + esc(a.name) + '" data-rank="' + esc(a.rank) + '">+ ' + esc(a.name) + ' <small>' + esc(a.team) + "</small></button>").join("") + "</div></div>" : "") + "</div>";
+  const st = agentStats(), teams = giftTeams(), unreg = st.filter(a => !a.registered), canAcct = !(S.mode === "live" && !CONFIG.ID_DOMAIN), rl = { admin: "관리자", editor: "처리 담당", viewer: "열람" };
+  const row = a => { const m = agentAcct(a), self = !!(m && S.user && m.email === S.user.email), q = esc(m ? m.email : ""); return '<tr><td class="l"><b>' + esc(a.name) + '</b></td><td class="l muted">' + esc(a.rank || "-") + '</td><td class="l">' + (m ? '<span class="badge b-green">계정 있음</span> <span class="small">' + esc(uid(m.email)) + "</span>" : '<span class="muted small">계정 없음</span>') + "</td><td>" + (m ? rl[m.role] || esc(m.role) : '<span class="muted">-</span>') + '</td><td><div class="ag-acts">' + (m ? '<button class="btn-line btn-small" data-act="pwreset" data-email="' + q + '">비밀번호 초기화</button>' + (self ? "" : '<button class="btn-line btn-small btn-danger" data-act="deluser" data-email="' + q + '">계정 삭제</button>') : '<button class="btn-main btn-small" data-act="agacct" data-id="' + a.id + '"' + (canAcct ? "" : " disabled") + ">계정 만들기</button>") + '<button class="btn-line btn-small btn-danger" data-act="agdel" data-id="' + a.id + '" aria-label="' + esc(a.name) + ' 영업자 삭제">영업자 삭제</button></div></td></tr>'; };
+  const block = t => { const list = S.agents.filter(a => a.team === t); return '<div style="margin-bottom:14px"><b>' + esc(t) + '</b> <span class="muted small">' + list.length + "명</span>" + (list.length ? '<div class="tw" style="margin-top:6px"><table class="ag-tbl"><colgroup><col style="width:20%"><col style="width:12%"><col style="width:26%"><col style="width:10%"><col style="width:32%"></colgroup><thead><tr><th class="l">이름</th><th class="l">직급</th><th class="l">로그인 계정</th><th>권한</th><th>관리</th></tr></thead><tbody>' + list.map(row).join("") + "</tbody></table></div>" : '<div class="muted small" style="margin-top:6px">등록된 영업자가 없어요</div>') + "</div>"; };
+  return '<div class="sec">고객환수관리 · 영업자 관리</div><div class="card form"><p class="muted small" style="margin:0 0 10px">팀별로 영업자를 등록해 두면 고객 환수를 영업자별로 볼 수 있어요. 등록과 삭제는 관리자만 할 수 있고, 삭제해도 환수 건은 지워지지 않아요(미등록 영업자로 묶여요). 영업자의 <b>로그인 계정</b>도 여기서 만들고 관리할 수 있어요.</p>' + (teams.length ? teams.map(block).join("") : '<div class="muted">등록된 영업자가 없어요.</div>') + "</div>" +
+    '<div class="card form"><b>영업자 추가</b><div class="grid-f" style="margin-top:10px"><div><label class="f" for="agteam">팀</label><select id="agteam">' + teams.map(t => "<option>" + esc(t) + "</option>").join("") + '</select></div><div><label class="f" for="agnewteam">새 팀 이름 (목록에 없을 때)</label><input type="text" id="agnewteam" maxlength="30" placeholder="예: 평택영업팀"></div><div><label class="f" for="agname">이름</label><input type="text" id="agname" maxlength="20"></div><div><label class="f" for="agrank">직급 (선택)</label><input type="text" id="agrank" maxlength="20" placeholder="예: 대리"></div></div>' +
+    '<div style="margin-top:14px;border-top:1px dashed #E5E8EB;padding-top:10px"><b>로그인 계정도 같이 만들기</b> <span class="muted small">· 아이디와 비밀번호를 입력하면 영업자와 함께 계정이 만들어져요 (비워 두면 영업자만 추가)</span><div class="grid-f" style="margin-top:10px"><div><label class="f" for="agid">아이디</label><input type="text" id="agid" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="영문 소문자·숫자 3자 이상"></div><div><label class="f" for="agpw">초기 비밀번호 (8자 이상)</label><input type="text" id="agpw" autocomplete="off" spellcheck="false" placeholder="직접 입력하거나 만들기"></div><div><label class="f" for="agrole">권한</label><select id="agrole"><option value="viewer">열람</option><option value="editor">처리 담당 (처리기록·세금계산서 상태)</option></select></div></div>' + agAcctNotice() + "</div>" +
+    '<div class="row" style="margin-top:12px;gap:8px"><button class="btn-line" data-act="aggenpw">임시 비밀번호 만들기</button><button class="btn-main" style="height:44px" data-act="agadd">영업자 추가</button></div>' + (unreg.length ? '<div style="margin-top:14px;border-top:1px dashed #E5E8EB;padding-top:10px"><b>미등록 영업자</b> <span class="muted small">환수 데이터에는 있는데 목록에 없는 사람 · 눌러서 바로 추가</span><div class="chips" style="margin-top:8px">' + unreg.map(a => '<button class="chip" data-act="agaddu" data-team="' + esc(a.team) + '" data-name="' + esc(a.name) + '" data-rank="' + esc(a.rank) + '">+ ' + esc(a.name) + " <small>" + esc(a.team) + "</small></button>").join("") + "</div></div>" : "") + "</div>";
 }
 async function v23Act(a, el){
   const d = el.dataset;
-  if (["agadd", "agdel", "agaddu"].includes(a) && !can.manage()){ toast("영업자 추가·삭제는 관리자만 할 수 있어요.", true); return true; }
+  if (["agadd", "agdel", "agaddu", "agacct", "agacctok", "aggenpw", "aggenpw2"].includes(a) && !can.manage()){ toast("영업자 추가·삭제는 관리자만 할 수 있어요.", true); return true; }
   switch (a){
     case "agmode": S.agMode = d.v; renderTab(); return true;
     case "agentopen": S.giftF.agent = d.key; S.giftTab = "list"; S.giftId = ""; renderTab(); return true;
@@ -3865,10 +3906,22 @@ async function v23Act(a, el){
       const team = (($("#agnewteam").value || "").trim()) || $("#agteam").value, name = ($("#agname").value || "").trim(), rank = ($("#agrank").value || "").trim();
       if (!team){ toast("팀을 고르거나 새 팀 이름을 입력하세요.", true); return true; } if (!name){ toast("이름을 입력하세요.", true); return true; }
       if (S.agents.some(x => x.team === team && x.name === name)){ toast("같은 팀에 이미 등록된 영업자예요.", true); return true; }
-      await API.addAgent({ team, name, rank }); await reload(); renderTab(); toast(team + " " + name + " 영업자를 추가했어요."); return true;
+      const idv = ($("#agid").value || "").trim().toLowerCase(), pw = $("#agpw").value || "", role = ($("#agrole") || {}).value || "viewer";
+      if (idv || pw){ const bad = agAcctCheck(idv, pw); if (bad){ toast(bad, true); return true; } }
+      await API.addAgent({ team, name, rank });
+      if (idv || pw){ try { await API.createUser({ login_id: idv, password: pw, name, dept: team, role }); } catch (e) { await reload(); renderTab(); toast("영업자는 추가했지만 계정을 만들지 못했어요: " + e.message + " (아래 [계정 만들기]로 다시 만들 수 있어요)", true); return true; } await reload(); renderTab(); credModal("영업자 계정을 만들었어요", idv, pw); return true; }
+      await reload(); renderTab(); toast(team + " " + name + " 영업자를 추가했어요."); return true;
     }
     case "agaddu": { if (S.agents.some(x => x.team === d.team && x.name === d.name)) return true; await API.addAgent({ team: d.team, name: d.name, rank: d.rank || "" }); await reload(); renderTab(); toast(d.name + " 영업자를 추가했어요."); return true; }
-    case "agdel": { const x = S.agents.find(q => String(q.id) === d.id); await API.deleteAgent(Number(d.id)); if (S.giftF.agent && x && S.giftF.agent === x.team + "|" + x.name) S.giftF.agent = ""; await reload(); renderTab(); toast((x ? x.name + " " : "") + "영업자를 목록에서 뺐어요. 환수 건은 그대로예요."); return true; }
+    case "aggenpw": { const el2 = $("#agpw"); if (el2) el2.value = genPassword(); return true; }
+      case "aggenpw2": { const el2 = $("#agm-pw"); if (el2) el2.value = genPassword(); return true; }
+      case "agacct": { const x = S.agents.find(q => String(q.id) === d.id); if (!x) return true; if (agentAcct(x)){ toast("이미 계정이 있어요.", true); return true; }
+        openModal('<h3>' + esc(x.team) + " " + esc(x.name) + ' · 계정 만들기</h3><p class="muted small" style="margin:0 0 10px">로그인 계정과 권한이 한 번에 만들어져요. 이름과 부서(팀)는 영업자 정보로 들어가요.</p><label class="f" for="agm-id">아이디</label><input type="text" id="agm-id" autocapitalize="off" spellcheck="false" autocomplete="off" style="width:100%" placeholder="영문 소문자·숫자 3자 이상"><label class="f" for="agm-pw" style="margin-top:8px">초기 비밀번호 (8자 이상)</label><input type="text" id="agm-pw" autocomplete="off" spellcheck="false" style="width:100%"><label class="f" for="agm-role" style="margin-top:8px">권한</label><select id="agm-role" style="width:100%"><option value="viewer">열람</option><option value="editor">처리 담당 (처리기록·세금계산서 상태)</option></select>' + agAcctNotice() + '<div class="row" style="margin-top:16px;justify-content:space-between"><button class="btn-line" data-act="aggenpw2">임시 비밀번호 만들기</button><span><button class="btn-line" data-act="modalcancel">취소</button> <button class="btn-main" style="height:44px" data-act="agacctok" data-id="' + x.id + '">계정 만들기</button></span></div>'); return true; }
+      case "agacctok": { const x = S.agents.find(q => String(q.id) === d.id); if (!x) return true; const idv = ($("#agm-id").value || "").trim().toLowerCase(), pw = $("#agm-pw").value || "", role = $("#agm-role").value || "viewer", bad = agAcctCheck(idv, pw); if (bad){ toast(bad, true); return true; }
+        el.disabled = true; try { await API.createUser({ login_id: idv, password: pw, name: x.name, dept: x.team, role }); } finally { el.disabled = false; } await reload(); renderTab(); closeModal(); credModal("영업자 계정을 만들었어요", idv, pw); return true; }
+      case "agdel": { const x = S.agents.find(q => String(q.id) === d.id), m = x ? agentAcct(x) : null; if (x && !confirm(x.team + " " + x.name + " 영업자를 목록에서 뺄까요?\n환수 건은 그대로 남아요(미등록 영업자로 묶여요).")) return true;
+        if (m && !(S.user && m.email === S.user.email) && confirm("이 영업자의 로그인 계정(" + uid(m.email) + ")도 같이 삭제할까요?\n[확인] 계정도 삭제 (되돌릴 수 없어요)\n[취소] 계정은 그대로 두고 영업자만 빼기")){ await API.deleteUser(m.email); }
+        await API.deleteAgent(Number(d.id)); if (S.giftF.agent && x && S.giftF.agent === x.team + "|" + x.name) S.giftF.agent = ""; await reload(); renderTab(); toast((x ? x.name + " " : "") + "영업자를 목록에서 뺐어요. 환수 건은 그대로예요."); return true; }
   }
   return false;
 }
@@ -4076,7 +4129,7 @@ function vOverviewRead(){
     (S.taxOK ? "" : setupNote("세금계산서 상태 칸이 아직 설정되지 않았어요.")) +
     kpiCardsHtml({ open, total, aged, agedSum, showLegal, legalN, plans, miss, cntRe: cnt("이월중"), cntMv: cnt("이월됨"), done: S.rows.filter(isDone) }) +
     ovTasks() + giftStrip() +
-    '<section class="card panel"><div class="panel-h"><div class="chips">' + chip("", "전체", rows.length) + xc(f.aged, "ovaged", "오래된 건", aged.length) + (showLegal ? xc(f.lgany, "ovlegal", "법률진행 중", open.filter(r => legalOf(r)).length) : "") + (FEAT.webmiss ? xc(f.wm, "wmfilter", "웹 미존재", rows.filter(r => r.web_missing).length) : "") + chip("이월중", "이월중", cnt("이월중")) + (CONFIG.CHAIN ? chip("이월됨", "이월됨", cnt("이월됨")) : "") + chip("일부회수", "일부회수", cnt("일부회수")) + (FEAT.completed ? "" : chip("회수완료", "회수완료", cnt("회수완료")) + chip("상계완료", "상계완료", cnt("상계완료"))) + "</div>" +
+    '<section class="card panel"><div class="panel-h"><div class="chips">' + chip("", "전체", rows.length) + xc(f.aged, "ovaged", "오래된 건", aged.length) + (showLegal ? xc(f.lgany, "ovlegal", "법률진행 중", open.filter(r => legalOf(r)).length) : "") + (FEAT.webmiss ? xc(f.wm, "wmfilter", "웹 미존재", rows.filter(r => r.web_missing).length) : "") + chip("이월중", "이월중", cnt("이월중")) + (CONFIG.CHAIN ? chip("이월됨", "이월됨", cnt("이월됨")) : "") + chip("일부회수", "일부회수", cnt("일부회수")) + taxWaitChip(rows, chip) + (FEAT.completed ? "" : chip("회수완료", "회수완료", cnt("회수완료")) + chip("상계완료", "상계완료", cnt("상계완료"))) + "</div>" +
     '<div class="row"><span class="seg" role="group" aria-label="보기 방식"><button class="seg-b' + (S.grpMode ? " on" : "") + '" data-act="grpmode" data-v="1">업체별 합계</button><button class="seg-b' + (!S.grpMode ? " on" : "") + '" data-act="grpmode" data-v="0">정산서별</button></span></div></div>' +
     ('<div class="rmore"><label class="small"><b>세무방식</b> <select id="ftaxtype" aria-label="세무방식 필터"><option value="">전체</option>' + CONFIG.TAX_TYPES.map(t => "<option" + (f.tax === t ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label>" + (showLegal ? '<label class="small"><b>법률진행</b> <select id="flegal" aria-label="법률진행 필터"><option value="">전체</option><option value="none"' + (f.legal === "none" ? " selected" : "") + ">진행 안 함</option>" + STAGES.map((s, i) => '<option value="' + i + '"' + (f.legal === String(i) ? " selected" : "") + ">" + s + "</option>").join("") + "</select></label>" : "") +
       '<label class="muted small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="fop"' + (f.open ? " checked" : "") + '> 미해결만</label><label class="muted small">오래된 건 기준 <input type="number" id="fag" min="1" style="width:70px;height:36px" value="' + S.aging + '"> 일</label></div>') +
@@ -4085,7 +4138,7 @@ function vOverviewRead(){
 }
 function ovRowRead(r, sub, showTax, showLegal){
   const lc = showLegal ? legalOf(r) : null, on = S.lgPanel && S.lgPanel.partner === r.partner && S.lgPanel.date === r.settle_date;
-  return '<tr class="click rrow ' + urgClass(r) + (sub ? " sub" : "") + (on ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l"><b>' + (sub ? "" : esc(r.partner)) + (sub ? mmdd(r.settle_date) + " 정산" : "") + "</b> " + wmBadge(r) + (sub ? "" : agentBadge(r.partner)) + '<div class="muted small">' + esc(r.tax_type) + (sub ? "" : " · " + mmdd(r.settle_date) + " 정산") + '</div></td><td class="n"><div class="amt">' + ((r.moved_out || r.moved_credit) ? '<span class="muted">' + mny(r.moved_out || r.moved_credit) + "</span>" : mny(r.unresolved)) + '</div><div class="amt-s">' + amtSub(r.claw_sum, r.normal_sum) + (r.carry_in ? (S.terms === "easy" ? " + 넘어온 돈 " : " + 이월 ") + fmt(r.carry_in) : "") + (r.moved_out ? '<br><span class="muted small">→ ' + mmdd(r.next_date) + " 정산서로 넘어감</span>" : "") + (r.moved_credit ? '<br><span class="muted small">지급 보류 → ' + mmdd(r.next_date) + " 정산서로 합산</span>" : "") + "</div></td><td>" + badge(r.status) + '<div class="agetxt ' + (r.age >= S.aging ? "old" : "muted") + '">' + (r.age == null ? "" : ageInner(r) + (/일$/.test(ageInner(r)) ? " 경과" : "")) + "</div></td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + (showLegal ? "<td>" + legalBtn(r, lc) + "</td>" : "") + memoTd("partner", r.partner, r.partner) + "</tr>";
+  return '<tr class="click rrow ' + urgClass(r) + (sub ? " sub" : "") + (on ? " lgsel" : "") + '" data-act="open" data-p="' + esc(r.partner) + '" data-d="' + r.settle_date + '"><td class="l"><b>' + (sub ? "" : esc(r.partner)) + (sub ? mmdd(r.settle_date) + " 정산" : "") + "</b> " + wmBadge(r) + (sub ? "" : agentBadge(r.partner)) + '<div class="muted small">' + esc(r.tax_type) + (sub ? "" : " · " + mmdd(r.settle_date) + " 정산") + '</div></td><td class="n"><div class="amt">' + ((r.moved_out || r.moved_credit) ? '<span class="muted">' + mny(r.moved_out || r.moved_credit) + "</span>" : mny(r.unresolved)) + '</div><div class="amt-s">' + amtSub(r.claw_sum, r.normal_sum) + (r.carry_in ? (S.terms === "easy" ? " + 넘어온 돈 " : " + 이월 ") + fmt(r.carry_in) : "") + (r.moved_out ? '<br><span class="muted small">→ ' + mmdd(r.next_date) + " 정산서로 넘어감</span>" : "") + (r.moved_credit ? '<br><span class="muted small">지급 보류 → ' + mmdd(r.next_date) + " 정산서로 합산</span>" : "") + "</div></td><td>" + statusBadge(r) + '<div class="agetxt ' + (r.age >= S.aging ? "old" : "muted") + '">' + (r.age == null ? "" : ageInner(r) + (/일$/.test(ageInner(r)) ? " 경과" : "")) + "</div></td>" + (showTax ? "<td>" + taxCtl(r) + "</td>" : "") + (showLegal ? "<td>" + legalBtn(r, lc) + "</td>" : "") + memoTd("partner", r.partner, r.partner) + "</tr>";
 }
 function grpRowRead(g, showTax, showLegal){
   const open = !!S.grpOpen[g.partner], n = g.rows.length, p = esc(g.partner), lgOn = !!S.lgPanel && S.lgPanel.partner === g.partner, types = Array.from(new Set(g.rows.map(r => r.tax_type)));
@@ -4098,7 +4151,7 @@ function grpRowRead(g, showTax, showLegal){
   const planned = FEAT.plans ? g.rows.filter(r => S.plans.some(q => q.partner === r.partner && q.settle_dates.includes(r.settle_date) && ["진행", "불이행"].includes(planInfo(q).status))) : [];
   const ageT = n === 1 ? '<div class="agetxt ' + (g.rows[0].age >= S.aging ? "old" : "muted") + '">' + (g.rows[0].age == null ? "" : ageInner(g.rows[0]) + (/일$/.test(ageInner(g.rows[0])) ? " 경과" : "")) + "</div>" : '<div class="agetxt ' + (g.age != null && g.age >= S.aging ? "old" : "muted") + '">' + (g.age == null ? "" : "가장 오래된 " + g.age + "일") + (planned.length ? ' <span class="badge b-sky">약정 ' + planned.length + "</span>" : "") + "</div>";
   const urg = g.age == null ? "" : g.age >= S.aging ? "urg-hi" : g.age >= Math.ceil(S.aging / 2) ? "urg-mid" : "";
-  return '<tr class="click grp rrow ' + urg + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + "</button> <b>" + p + "</b> " + wmBadgeG(g) + agentBadge(g.partner) + '<div class="muted small">' + (types.length > 1 ? "세무 혼합" : esc(types[0])) + " · 정산서 " + n + "건" + (g.nOpen && g.nOpen !== n ? " (미해결 " + g.nOpen + ")" : "") + '</div></td><td class="n"><div class="amt">' + mny(g.unresolved) + '</div><div class="amt-s">' + amtSub(g.claw_sum, g.normal_sum) + "</div></td><td>" + badge(g.status) + ageT + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") + lg + memoTd("partner", g.partner, g.partner) + "</tr>";
+  return '<tr class="click grp rrow ' + urg + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + "</button> <b>" + p + "</b> " + wmBadgeG(g) + agentBadge(g.partner) + '<div class="muted small">' + (types.length > 1 ? "세무 혼합" : esc(types[0])) + " · 정산서 " + n + "건" + (g.nOpen && g.nOpen !== n ? " (미해결 " + g.nOpen + ")" : "") + '</div></td><td class="n"><div class="amt">' + mny(g.unresolved) + '</div><div class="amt-s">' + amtSub(g.claw_sum, g.normal_sum) + "</div></td><td>" + (badge(g.status) + (g.rows.some(taxHold) ? ' <span class="badge b-amber">세금계산서 대기' + (g.rows.filter(taxHold).length > 1 ? ' ' + g.rows.filter(taxHold).length : '') + '</span>' : '')) + ageT + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") + lg + memoTd("partner", g.partner, g.partner) + "</tr>";
 }
 function overviewTableRead(){
   let rows = sortedRows().filter(r => (!S.f.aged || (r.age != null && r.age >= S.aging)) && (!S.f.lgany || (S.legalOK && can.legal() && legalOf(r))));
@@ -4400,7 +4453,7 @@ makeLiveAPI = function(){
 /* =====================================================================
    v31: 보유 기간 설정 (관리자) + 고객환수관리 정리(미리보기 후 삭제) + 입금 내역 보관함
    ===================================================================== */
-const RET_DEFAULT = { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0 };
+const RET_DEFAULT = { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0, tax_gate_on: 1, tax_gate_from: 0 };
 const retDays = () => Number(S.retention.gift_done_days) || 0;
 function retDue(g){ const d = retDays(); return d > 0 && g.done_at ? addDaysISO(g.done_at, d) : ""; }
 function adminV31(){
@@ -4591,7 +4644,7 @@ makeLiveAPI = function(){
   base.runAutoDelete = async today => {
     const none = { stmts: 0, deposits: 0, notes: 0 };
     if (S.role !== "admin" || !(S.delCfg && S.delCfg.on) || !(S.caps && S.caps.docs)) return none;
-    const isD = r => r.unresolved === 0 && (r.status === "회수완료" || r.status === "상계완료");
+    const isD = r => isDone(r);
     const targets = S.rows.filter(r => isD(r) && doneCalc(r, S.actions, S.cases, S.notes, S.holds, S.delCfg, today).state === "삭제 대기" && (!CONFIG.CHAIN || S.rows.filter(x => x.partner === r.partner).every(isD))).slice(0, 50);
     let nDep = 0, nNote = 0; const partners = new Set(), gone = new Set();
     for (const r of targets){
@@ -6179,6 +6232,35 @@ function vaultAfterRender(){
 { const _ml = makeLiveAPI; makeLiveAPI = function(){ const a = _ml.apply(this, arguments), ol = a.load; a.load = async function(){ const d = await ol.apply(this, arguments); VS.probeErr = ""; VS.allowed = false; let okT = false; try { const r = await S.sb.from("vault_partners").select("name").limit(1); okT = !r.error; if (r.error) VS.probeErr = r.error.message || "표를 읽지 못했어요"; } catch (e) { VS.probeErr = e.message || "표를 읽지 못했어요"; } d.caps = Object.assign({}, d.caps, { vault: okT }); if (okT){ try { const q = await S.sb.rpc("vault_ok"); VS.allowed = !q.error && q.data === true; if (q.error) VS.probeErr = q.error.message || "권한 확인 함수를 쓰지 못했어요"; } catch (e) { VS.allowed = false; VS.probeErr = e.message || "권한 확인 함수를 쓰지 못했어요"; } } return d; }; return a; }; }
 function vaultDiagCard(){
   return '<div class="sec">거래처정보</div><div class="notice"><b>거래처정보 메뉴를 켜지 못했어요.</b> 서버에서 거래처정보 표를 읽지 못했거나 권한을 확인하지 못했어요. <b>SQL 20번(20_거래처정보.sql)을 실행</b>한 뒤 사이트에서 Ctrl+F5 하세요. 이미 실행했다면 아래 서버 응답을 알려 주세요.<div class="muted small" style="margin-top:6px">서버 응답: ' + esc(VS.probeErr || "(없음)") + "</div></div>";
+}
+
+/* ---------- v93: 영업자 계정 (영업자 관리에서 계정 만들기·초기화·삭제) ----------
+   영업자 ↔ 계정 연결: 계정의 부서 = 영업자의 팀, 계정의 이름 = 영업자의 이름 (같은 팀에 같은 이름은 한 명만 등록되므로 하나로 정해져요) */
+const agentAcct = a => (S.members || []).find(m => m.dept === a.team && m.name === a.name) || null;
+const agentOfMember = m => (S.agents || []).find(a => a.team === m.dept && a.name === m.name) || null;
+function agAcctCheck(idv, pw){
+  if (!/^[a-z0-9._-]{3,30}$/.test(idv)) return "아이디는 영문 소문자·숫자·._- 로 3~30자예요.";
+  if (String(pw).length < 8) return "초기 비밀번호는 8자 이상이어야 해요. 임시 비밀번호 만들기를 눌러도 돼요.";
+  if (S.mode === "live" && !CONFIG.ID_DOMAIN) return "관리자 설정이 필요해요. (설정 파일의 ID_DOMAIN)";
+  if ((S.members || []).some(m => uid(m.email) === idv)) return "이미 등록된 아이디예요.";
+  return "";
+}
+const agAcctNotice = () => '<p class="muted small" style="margin:8px 0 0"><b>알아 두세요</b> · 계정을 만들면 그 사람은 <b>앱의 다른 화면(업체 정산·고객 환수 전체)도 볼 수 있어요.</b> 지금은 영업자 본인의 고객만 보이게 제한하는 기능이 없어요. 만든 비밀번호는 한 번만 보여 드려요.</p>';
+
+/* =====================================================================
+   v94: 세금계산서 승인 전에는 완료로 넘기지 않음
+   - 정발행·역발행: 환수가 끝나도 세금계산서가 '승인'이 되기 전(미처리·발행)에는 목록에 남고 '세금계산서 대기' 표시
+   - 원천세: 세금계산서가 없으므로 환수 입금이 확인되면 바로 완료
+   - 자동 삭제도 완료된(승인된) 건만 대상
+   ===================================================================== */
+const statusBadge = r => badge(r.status) + (taxHold(r) ? ' <span class="badge b-amber">세금계산서 대기</span>' : "");
+const taxWaitChip = (rows, chip) => { const n = rows.filter(taxHold).length; return n ? chip("taxwait", "세금계산서 대기", n) : ""; };
+function adminTaxGate(){
+  if (!(FEAT.completed && can.manage())) return "";
+  const on = taxGateRawOn(), from = taxGateFrom(), hold = S.rows.filter(taxHold).length, canSave = S.mode === "demo" || !!(S.caps && S.caps.retention);
+  return '<div class="sec">완료 판단 · 세금계산서</div><div class="card form"><p class="muted small" style="margin:0 0 10px">환수를 다 받아도 <b>정발행·역발행 정산서는 세금계산서가 승인</b>될 때까지 목록에 남아요(완료 메뉴로 넘어가지 않아요). <b>원천세</b>는 세금계산서가 없어서 환수 입금이 확인되면 바로 완료로 넘어가요. 자동 삭제도 완료된 건만 대상이에요. 세금계산서 순서는 미처리 → 발행 → 승인이에요.</p>' +
+    '<div class="grid-f"><div><label class="f" for="tgon">세금계산서 승인 확인</label><select id="tgon"><option value="1"' + (on ? " selected" : "") + '>켜기 (승인될 때까지 목록에 남김)</option><option value="0"' + (on ? "" : " selected") + '>끄기 (환수만 끝나면 완료)</option></select></div><div><label class="f" for="tgfrom">적용 시작 정산일 (선택)</label><input type="date" id="tgfrom" value="' + esc(from) + '"><div class="muted small" style="margin-top:4px">이 날짜보다 이전 정산일의 정산서는 세금계산서와 상관없이 환수가 끝나면 완료로 봐요. 비우면 모든 정산서에 적용해요.</div></div></div>' +
+    '<div class="row" style="margin-top:12px;gap:12px;align-items:center"><button class="btn-main" style="height:44px" data-act="taxgatesave"' + (canSave ? "" : " disabled") + '>저장</button><span class="muted small">지금 환수는 끝났지만 세금계산서 대기 중인 정산서 <b class="' + (hold ? "red" : "") + '">' + hold + "건</b></span></div>" + (canSave ? "" : '<div class="notice" style="margin-top:10px">이 설정을 저장하려면 서버 설정 6번(SQL 06)이 필요해요. 지금은 기본값(켜기 · 모든 정산서)으로 동작해요.</div>') + "</div>";
 }
 
 boot();
