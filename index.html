@@ -1212,7 +1212,7 @@ function matchSubNos(stmtRows, groups, partner){
 const S = { mode: "demo", sb: null, uid: null, user: null, role: null, member: null, channel: null,
   statements: [], lines: [], actions: [], members: [], taxRows: [], taxLog: [], cases: [], events: [], taxOK: true, legalOK: true, rows: [],
   tab: "overview", sel: { partner: "", date: "" }, caseId: 0, staged: [], sort: { key: "settle_date", dir: -1 },
-  f: { q: "", status: "", tax: "", legal: "", open: false, lp: "", lk: "" }, from: "overview", notes: {}, notesOK: false, noteDraft: {}, noteExp: {}, subStat: null, subLog: [], subServerOK: false, keepSub: true, normalLines: [], normalOK: false, lgPanel: null, grpMode: true, grpOpen: {}, scope: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true }, perm: { legalView: "all", dunUse: "action", planUse: "action", depView: "action", giftView: "all", partnerView: "all", logView: "all", doneView: "all", costView: "all", giftPays: "all", taxUse: "action", suitView: "action" }, corps: [], deposits: [], summaries: [], delLog: [], delCfg: { on: false, days: 90, notice: 7, since: "", includeMissing: false, giftDays: 60 }, holds: [], demoOffset: 0, doneTab: "stmt", doneQ: "", doneChip: "", depQ: "", depCorp: "", depFrom: "", depTo: "", autoRunUser: "", acked: {}, ackedFor: "", wmDefault: false, costs: [], costSel: "", costQ: "", costChip: "", costHidden: false, costDraft: null, retention: { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0, tax_gate_on: 1, tax_gate_from: 0 }, giftArchive: [], retLog: [], retPreview: null, retArch: null, retIncl: false, gifts: [], giftRules: [], giftTab: "dash", giftId: "", giftQ: "", giftF: { status: "", team: "", reason: "", chip: "", agent: "" }, giftStaged: null, giftWm: false, agents: [], agMode: "team", vq: "", logQ: "", gmEdit: "", caps: {}, nwLog: [], calMonth: "", calPartner: "", calDate: "", calOpen: false, calLayers: { dun: true, plan: true, pay: false }, alertRules: [], alertUser: "", alertDelay: null, alertToast: [], alertMore: 0, snooze: {}, dunning: [], dunSel: "", dunQ: "", dunChip: "", dunSort: "gap", dunHidden: false, dunDraft: null, plans: [], planCfg: { maxDays: 30, maxExt: 1 }, planDraft: null, reqCtx: null, noticeOpen: false, bellOpen: false, bellAll: false, legalEditOK: false, editEv: 0, tf: { status: "", q: "" }, phoneOK: false, aging: 30, dirty: false };
+  f: { q: "", status: "", tax: "", legal: "", open: false, lp: "", lk: "" }, from: "overview", notes: {}, notesOK: false, noteDraft: {}, noteExp: {}, subStat: null, subLog: [], subServerOK: false, keepSub: true, normalLines: [], normalOK: false, lgPanel: null, grpMode: true, grpOpen: {}, scope: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true }, perm: { legalView: "all", dunUse: "action", planUse: "action", depView: "action", giftView: "all", partnerView: "all", logView: "all", doneView: "all", costView: "all", giftPays: "all", taxUse: "action", suitView: "action", alertView: "all", giftAgents: "all", giftProofs: "all", giftDone: "all", giftImport: "action", giftExport: "all" }, corps: [], deposits: [], summaries: [], delLog: [], delCfg: { on: false, days: 90, notice: 7, since: "", includeMissing: false, giftDays: 60 }, holds: [], demoOffset: 0, doneTab: "stmt", doneQ: "", doneChip: "", depQ: "", depCorp: "", depFrom: "", depTo: "", autoRunUser: "", acked: {}, ackedFor: "", wmDefault: false, costs: [], costSel: "", costQ: "", costChip: "", costHidden: false, costDraft: null, retention: { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0, tax_gate_on: 1, tax_gate_from: 0 }, giftArchive: [], retLog: [], retPreview: null, retArch: null, retIncl: false, gifts: [], giftRules: [], giftTab: "dash", giftId: "", giftQ: "", giftF: { status: "", team: "", reason: "", chip: "", agent: "" }, giftStaged: null, giftWm: false, agents: [], agMode: "team", vq: "", logQ: "", gmEdit: "", caps: {}, nwLog: [], calMonth: "", calPartner: "", calDate: "", calOpen: false, calLayers: { dun: true, plan: true, pay: false }, alertRules: [], alertUser: "", alertDelay: null, alertToast: [], alertMore: 0, snooze: {}, dunning: [], dunSel: "", dunQ: "", dunChip: "", dunSort: "gap", dunHidden: false, dunDraft: null, plans: [], planCfg: { maxDays: 30, maxExt: 1 }, planDraft: null, reqCtx: null, noticeOpen: false, bellOpen: false, bellAll: false, legalEditOK: false, editEv: 0, tf: { status: "", q: "" }, phoneOK: false, aging: 30, dirty: false };
 try { S.aging = Number(localStorage.getItem("agingDays")) || 30; } catch (e) {}
 let API = null;
 const todayISO = () => { const d = new Date(); try { d.setDate(d.getDate() + (S.demoOffset || 0)); } catch (e) { /* 초기화 전 */ } return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
@@ -2688,7 +2688,7 @@ function showLoginAlerts(){
 }
 function renderAlertDock(listIn){
   const dock = $("#alertdock"); if (!dock) return;
-  const all = !can.partnerView() ? [] : (listIn || myAlerts()), shown = S.alertToast.map(k => all.find(a => a.key === k)).filter(Boolean);
+  const all = !can.alertView() ? [] : (listIn || myAlerts()), shown = S.alertToast.map(k => all.find(a => a.key === k)).filter(Boolean);
   dock.innerHTML = shown.map((a, i) => alertCard(a).replace('class="al-card', 'style="animation-delay:' + (i * 0.18) + 's" class="al-card')).join("") + (S.alertMore > 0 && shown.length ? '<button class="al-more" data-act="almore">외 ' + S.alertMore + "건 · 알림에서 보기</button>" : "");
 }
 const alertByKey = k => alertsFor(S.member ? S.member.dept : "", S.role === "admin").find(a => a.key === k) || alertsFor("", true).find(a => a.key === k);
@@ -2978,8 +2978,8 @@ async function v17Act(a, el){
     }
     case "owall": { const on = d.m === "1"; S.staged.forEach(f => (f.groups || []).forEach(g => { if (stagedSaveable(g) && stagedDup(g)) g.overwrite = on; })); renderTab(); toast(on ? "이미 등록된 정산서를 모두 덮어쓰기로 선택했어요." : "덮어쓰기 선택을 모두 해제했어요."); return true; }
     case "permpreset": {
-      if (S.role !== "admin") return true; const p = d.v === "nosales" ? { partnerView: "nosales", logView: "nosales", doneView: "nosales", costView: "nosales", legalView: "nosales" } : PERM_DEFAULT; Object.assign(S.perm, p);
-      try { await persistScope(); } catch (e) { toast(e.message, true); return true; } await reload(); renderTab(); renderBell(); toast(d.v === "nosales" ? "영업자 계정에는 업체 정산·처리기록·완료·법률 화면을 숨겼어요." : "권한을 처음 상태로 되돌렸어요."); return true;
+      if (S.role !== "admin") return true; const p = d.v === "all" ? PERM_DEFAULT : Object.assign({}, PERM_SALES_HIDE_PARTNER, d.v === "salesonly" ? PERM_SALES_HIDE_GIFT : {}); Object.assign(S.perm, p);
+      try { await persistScope(); } catch (e) { toast(e.message, true); return true; } await reload(); renderTab(); renderBell(); toast(d.v === "all" ? "권한을 처음 상태로 되돌렸어요." : d.v === "salesonly" ? "영업자 계정에는 고객 현황과 환수 대상만 남기고 모두 숨겼어요." : "영업자 계정에는 업체 관련 화면과 기능을 모두 숨겼어요."); return true;
     }
     case "vaultbulkhelp": openModal('<h3 style="margin:0 0 8px">서류 폴더 만드는 방법</h3><div class="muted small" style="margin-bottom:8px">폴더를 올리면 <b>폴더 이름으로 업체</b>를, <b>파일 이름으로 서류 종류</b>를 알아서 나눠요. 올리기 전에 미리보기에서 바꿀 수 있어요.</div><pre class="vault-tree">서류모음/                  ← 이 폴더를 올려요\n├─ 가나다통신/             ← 업체 이름 (앱의 업체 이름과 같게)\n│   ├─ 사업자등록증.pdf    ← 사업자 · 등록증\n│   ├─ 신분증.jpg          ← 신분증 · 주민 · 운전면허 · 여권\n│   ├─ 통장사본.png        ← 통장 · 계좌\n│   └─ 계약서.pdf          ← 그 밖의 파일은 기타 서류\n└─ 라마바상사/\n    └─ 사업자등록증.png</pre><div class="muted small"><b>필수 서류</b> — 세금계산서 업체(정발행·역발행): 사업자등록증 · 신분증 · 통장 사본 3종 / 원천세 업체: 신분증 · 통장 사본 2종<br>· 이미지(png·jpg·gif·webp)와 PDF만 올라가요 (파일당 12MB 이하)<br>· 같은 종류가 이미 있으면 새 파일로 <b>교체</b>돼요<br>· 한 업체만 올릴 때는 그 업체를 열어 <b>[폴더 올리기]</b>를 누르면 폴더 이름과 상관없이 그 업체로 들어가요<br>· 신분증은 <b>주민등록번호 뒷자리를 가린 사본</b>으로 올려 주세요</div><div style="margin-top:12px"><button class="btn-main" data-act="vaultdocclose">닫기</button></div>'); return true;
     case "vaultbulkset": vaultBulkSet(Number(d.bi), d.f, d.v); return true;
@@ -3161,22 +3161,30 @@ function renderLgPanelPartner(){
    ===================================================================== */
 const SCOPE_ITEMS = [["cal", "환수 달력", "1단계"], ["alerts", "자동 알림 (기간 경과·독촉 간격·삭제 예정)", "1~2단계"], ["normal", "일반 정산 건 이력", "선행 · 3·4장"], ["subvault", "가입번호 보관함", "6장"], ["phone", "명의자 연락처", "3장"], ["legal", "법률진행 (전체현황 패널 포함)", "3·8장"], ["dun", "독촉증빙 (사진 첨부)", "2단계 · 4장"], ["plans", "상환 약정 (유예·분할)", "3단계 · 4장"], ["completed", "완료 페이지", "신규"], ["deposits", "입금 내역 보관", "신규"], ["autodel", "완료 후 자동 삭제", "신규 · 10장"], ["legalcost", "법률비용 관리 (열람 전체 · 수정 환수관리팀·관리자)", "신규"], ["webmiss", "웹 미존재 환수 표시 (어드민에서 삭제돼 별도 보관)", "신규"], ["giftclaw", "고객환수관리 (자점 영업부 판매 건)", "신규"]];
 const PERM_ALL4 = [["all", "로그인한 모두"], ["nosales", "영업자 제외 모두"], ["action", "관리자·처리 담당"], ["admin", "관리자만"]];
+const PERM_ACT3 = [["action", "관리자·처리 담당"], ["admin", "관리자만"], ["actionns", "관리자·처리 담당 (영업자 제외)"]];
+const PERM_GROUPS = [["partner", "업체 관련 화면"], ["gift", "고객환수관리 화면 (세부 탭)"], ["use", "기능 사용 (누가 처리할 수 있나요)"]];
 const PERM_ITEMS = [
-  ["partnerView", "업체 정산 화면 (전체현황·업체조회·달력·알림)", PERM_ALL4, "view"],
-  ["logView", "처리기록 (업체별 상환기록)", PERM_ALL4, "view"],
-  ["doneView", "완료 페이지 (업체·고객 완료 건)", PERM_ALL4, "view"],
-  ["legalView", "법률진행 열람", [["all", "로그인한 모두"], ["restricted", "관리자·환수관리팀만"], ["nosales", "영업자 제외 모두"]], "view"],
-  ["costView", "법률비용", PERM_ALL4, "view"],
-  ["giftView", "고객환수관리 열람", [["all", "로그인한 모두"], ["action", "관리자·처리 담당"], ["admin", "관리자만"], ["nosales", "영업자 제외 모두"]], "view"],
-  ["giftPays", "고객 상환기록 · 증빙기록", PERM_ALL4, "view"],
-  ["depView", "입금 내역 보기", [["action", "관리자·처리 담당"], ["admin", "관리자만"]], "view"],
-  ["dunUse", "독촉증빙 사용", [["action", "관리자·처리 담당"], ["admin", "관리자만"]], "use"],
-  ["planUse", "상환 약정 등록·수정", [["action", "관리자·처리 담당"], ["admin", "관리자만"]], "use"],
-  ["taxUse", "세금계산서 상태 변경", [["action", "관리자·처리 담당"], ["admin", "관리자만"]], "use"],
-  ["suitView", "소송·집행 사건 (엑셀 올리기·진행 현황)", [["action", "관리자·처리 담당"], ["admin", "관리자만"]], "use"]
+  ["partnerView", "전체현황 · 업체조회 · 환수 달력", PERM_ALL4, "partner"],
+  ["alertView", "업체 자동 알림 (기간 경과·독촉 간격·삭제 예정)", PERM_ALL4, "partner"],
+  ["logView", "처리기록 (업체별 상환기록)", PERM_ALL4, "partner"],
+  ["doneView", "업체 완료 건", PERM_ALL4, "partner"],
+  ["legalView", "업체 법률진행 열람", [["all", "로그인한 모두"], ["restricted", "관리자·환수관리팀만"], ["nosales", "영업자 제외 모두"]], "partner"],
+  ["costView", "법률비용", PERM_ALL4, "partner"],
+  ["depView", "업체 입금 내역", [["action", "관리자·처리 담당"], ["admin", "관리자만"], ["actionns", "관리자·처리 담당 (영업자 제외)"]], "partner"],
+  ["giftView", "고객환수관리 열람 (메뉴 전체)", [["all", "로그인한 모두"], ["action", "관리자·처리 담당"], ["admin", "관리자만"], ["nosales", "영업자 제외 모두"]], "gift"],
+  ["giftAgents", "영업자별 실적", PERM_ALL4, "gift"],
+  ["giftPays", "상환 기록", PERM_ALL4, "gift"],
+  ["giftProofs", "증빙 기록", PERM_ALL4, "gift"],
+  ["giftDone", "고객 완료 건", PERM_ALL4, "gift"],
+  ["giftImport", "파일 가져오기", PERM_ACT3, "gift"],
+  ["suitView", "소송·집행 사건", PERM_ACT3, "gift"],
+  ["giftExport", "엑셀 내려받기 (전체)", PERM_ALL4, "gift"],
+  ["dunUse", "업체 독촉증빙 사용", PERM_ACT3, "use"],
+  ["planUse", "상환 약정 등록·수정", PERM_ACT3, "use"],
+  ["taxUse", "세금계산서 상태 변경", PERM_ACT3, "use"]
 ];
-const PERM_DEFAULT = { partnerView: "all", logView: "all", doneView: "all", legalView: "all", costView: "all", giftView: "all", giftPays: "all", depView: "action", dunUse: "action", planUse: "action", taxUse: "action", suitView: "action" };
-const PERM_RANK = { all: 0, nosales: 1, action: 2, restricted: 2, admin: 3 };
+const PERM_DEFAULT = { partnerView: "all", alertView: "all", logView: "all", doneView: "all", legalView: "all", costView: "all", depView: "action", giftView: "all", giftAgents: "all", giftPays: "all", giftProofs: "all", giftDone: "all", giftImport: "action", suitView: "action", giftExport: "all", dunUse: "action", planUse: "action", taxUse: "action" };
+const PERM_RANK = { all: 0, nosales: 1, action: 2, restricted: 2, actionns: 2.5, admin: 3 };
 const SCOPE_PRESETS = { now: { cal: true }, base: { cal: true, normal: true, legal: true, alerts: true }, all: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true } };
 
 /* ---------- 완료 판단·보관 기간 ---------- */
@@ -3692,7 +3700,7 @@ function giftTabsHtml(){
   return '<div class="chips" style="margin-bottom:14px">' + t("dash", "현황") + t("agents", "영업자별") + t("list", "환수 대상", S.gifts.length) + (can.action() ? t("import", "가져오기") : "") + (can.doneView() ? t("done", "완료", done) : "") + "</div>";
 }
 function vGift(){
-  giftTabGuard(); const head = '<div class="head"><div><div class="cap">고객환수관리 · 자점 영업부</div><h1>고객 환수 관리</h1><p class="sub">자점 영업부가 판매한 건이 해지되어 고객에게 나간 현금사은품을 회수해요. 고객명과 연락처는 가려서 보여 주고, 가입서비스번호는 그대로 보여 줘요. 주민번호는 쓰지 않아요.</p></div>' + '<div class="head-r"><button class="btn-line" data-act="giftxl">' + ico("download", 18) + ' 엑셀 내려받기 (전체)</button>' + (can.action() ? '<button class="btn-main" data-act="giftadd">' + ico("plus", 18) + ' 고객 추가</button>' : "") + "</div>" + '</div>';
+  giftTabGuard(); const head = '<div class="head"><div><div class="cap">고객환수관리 · 자점 영업부</div><h1>고객 환수 관리</h1><p class="sub">자점 영업부가 판매한 건이 해지되어 고객에게 나간 현금사은품을 회수해요. 고객명과 연락처는 가려서 보여 주고, 가입서비스번호는 그대로 보여 줘요. 주민번호는 쓰지 않아요.</p></div>' + '<div class="head-r">' + (can.giftExport() ? '<button class="btn-line" data-act="giftxl">' + ico("download", 18) + ' 엑셀 내려받기 (전체)</button>' : "") + (can.action() ? '<button class="btn-main" data-act="giftadd">' + ico("plus", 18) + ' 고객 추가</button>' : "") + "</div>" + '</div>';
   if (S.giftId){ const g = S.gifts.find(x => x.id === S.giftId); if (g) return head + giftDetail(g); S.giftId = ""; }
   return head + giftTabsHtml() + (!["list", "pays", "proofs"].includes(S.giftTab) ? giftTopSearch() : "") + (S.giftTab === "list" ? giftListView() : S.giftTab === "agents" ? giftAgentsView() : S.giftTab === "pays" ? giftPaysView() : S.giftTab === "proofs" ? giftProofsView() : S.giftTab === "import" && can.action() ? giftImportView() : S.giftTab === "suits" && can.suit() ? suitView() : S.giftTab === "done" ? giftDoneView() : giftDash());
 }
@@ -4051,9 +4059,9 @@ function decorateHtml(html){
    ===================================================================== */
 const giftManual = g => g.manual ? '<span class="badge b-sky" title="파일이 아니라 직접 입력해서 추가한 건이에요">수기</span>' : "";
 function giftTabsHtml(){
-  const open = S.gifts.filter(g => g.status === "환수중").length, done = S.gifts.length - open;
+  const open = S.gifts.filter(g => g.status === "환수중").length, done = S.gifts.length - open, keys = giftTabKeys().map(x => x.v), has = v => keys.includes(v);
   const t = (v, l, ic, n) => '<button class="tabb' + (S.giftTab === v && !S.giftId ? " on" : "") + '" data-act="gifttab" data-v="' + v + '" role="tab">' + ico(ic, 18) + "<span>" + l + "</span>" + (n != null ? "<small>" + n + "</small>" : "") + "</button>";
-  return '<div class="tabbar" role="tablist">' + t("dash", "현황", "grid") + t("agents", "영업자별", "user") + t("list", "환수 대상", "list", S.gifts.length) + (can.action() ? t("import", "가져오기", "upload") : "") + (can.suit() ? t("suits", "소송·집행", "scale", S.suitOK ? S.suits.length : null) : "") + (can.doneView() ? t("done", "완료", "check", done) : "") + (can.giftPays() ? t("pays", "상환 기록", "coin", S.gifts.reduce((a, g) => a + (g.pays || []).length, 0)) + t("proofs", "증빙 기록", "clip", S.gifts.reduce((a, g) => a + (g.proofs || []).length, 0)) : "") + "</div>";
+  return '<div class="tabbar" role="tablist">' + t("dash", "현황", "grid") + (has("agents") ? t("agents", "영업자별", "user") : "") + t("list", "환수 대상", "list", S.gifts.length) + (has("import") ? t("import", "가져오기", "upload") : "") + (has("suits") ? t("suits", "소송·집행", "scale", S.suitOK ? S.suits.length : null) : "") + (has("done") ? t("done", "완료", "check", done) : "") + (has("pays") ? t("pays", "상환 기록", "coin", S.gifts.reduce((a, g) => a + (g.pays || []).length, 0)) : "") + (has("proofs") ? t("proofs", "증빙 기록", "clip", S.gifts.reduce((a, g) => a + (g.proofs || []).length, 0)) : "") + "</div>";
 }
 function giftManualCtl(g){
   if (!g.manual) return "";
@@ -4845,10 +4853,10 @@ async function v40Act(a, el){
 /* ---------- v49: 상단 바로가기 메뉴 ---------- */
 const TOPMENU = [
   { key: "partner", label: "업체", items: [["overview", "", "업체별", "업체별 정산 현황 · 지금 받을 돈"], ["legal", "", "업체별 법률진행", "업체 법률진행 단계와 이력"], ["log", "", "업체별 상환기록", "차감 · 입금 처리 기록"], ["dun", "", "업체별 증빙기록", "독촉 증빙 사진 · 파일"]] },
-  { key: "gift", label: "고객환수관리", items: [["gift", "dash", "고객환수전체", "고객 환수 현황"], ["gift", "list", "고객별 환수", "환수 대상 고객 · 법률진행"], ["gift", "pays", "고객별 상환기록", "고객 입금 기록 전체", () => can.giftPays()], ["gift", "proofs", "고객별 증빙기록", "고객 안내 증빙 이미지", () => can.giftPays()]] },
-  { key: "done", label: "완료", items: [["done", "stmt", "업체 완료 건", "환수가 끝난 정산서 · 삭제 예정"], ["done", "dep", "업체 입금 내역", "입금 내역 보관함", () => FEAT.deposits && can.depView()], ["gift", "done", "고객 완료 건", "환수가 끝난 고객", () => can.doneView()]] },
+  { key: "gift", label: "고객환수관리", items: [["gift", "dash", "고객환수전체", "고객 환수 현황"], ["gift", "list", "고객별 환수", "환수 대상 고객 · 법률진행"], ["gift", "pays", "고객별 상환기록", "고객 입금 기록 전체", () => can.giftPays()], ["gift", "proofs", "고객별 증빙기록", "고객 안내 증빙 이미지", () => can.giftProofs()]] },
+  { key: "done", label: "완료", items: [["done", "stmt", "업체 완료 건", "환수가 끝난 정산서 · 삭제 예정"], ["done", "dep", "업체 입금 내역", "입금 내역 보관함", () => FEAT.deposits && can.depView()], ["gift", "done", "고객 완료 건", "환수가 끝난 고객", () => can.giftDone()]] },
   { key: "legal", label: "법률", items: [["legal", "", "업체 법률진행", "법률진행 단계와 이력"], ["cost", "", "법률비용", "법률비용 · 지급 내역"], ["gift", "listlegal", "고객 법률진행", "법적 단계 진행 중인 고객"], ["gift", "suits", "소송·집행 사건", "법률 사건 엑셀 올리기 · 진행 현황", () => can.suit()]] },
-  { key: "dun", label: "독촉", items: [["dun", "", "업체 독촉증빙", "독촉 안내 · 증빙 사진"], ["gift", "proofs", "고객 안내 증빙", "고객에게 안내한 증빙 이미지", () => can.giftPays()]] }
+  { key: "dun", label: "독촉", items: [["dun", "", "업체 독촉증빙", "독촉 안내 · 증빙 사진"], ["gift", "proofs", "고객 안내 증빙", "고객에게 안내한 증빙 이미지", () => can.giftProofs()]] }
 ];
 const navAllowed = v => { const n = NAV.find(x => x[0] === v); return !n || ((!n[3] || can[n[3]]()) && (!n[4] || FEAT[n[4]]) && (n[0] !== "legal" || S.legalOK || S.mode === "demo")); };
 const topActive = it => { if (S.tab !== it[0]) return false; if (it[0] === "gift") return !S.giftId && (it[1] === "listlegal" ? (S.giftTab === "list" && S.giftF.chip === "legal") : it[1] === "list" ? (S.giftTab === "list" && S.giftF.chip !== "legal") : S.giftTab === it[1]); if (it[0] === "done") return S.doneTab === it[1]; return true; };
@@ -5155,7 +5163,7 @@ function vLogGrouped(){
 const vLogFlat = vLog;
 vLog = () => S.logFlat ? vLogFlat().replace('<div class="row"><select id="lp">', '<div class="row"><button class="btn-line btn-small" data-act="logflat">업체별로 묶어 보기</button><select id="lp">') : vLogGrouped();
 /* ---------- 승인 범위: 실제로 저장하고 모든 사용자에게 적용 ---------- */
-const LIVE_SCOPE = ["cal", "normal", "subvault", "phone", "legal", "completed", "deposits", "legalcost", "webmiss", "giftclaw", "alerts", "dun", "plans", "autodel"], LIVE_PERM = ["legalView", "depView", "giftView", "dunUse", "planUse", "partnerView", "logView", "doneView", "costView", "giftPays", "taxUse", "suitView"];
+const LIVE_SCOPE = ["cal", "normal", "subvault", "phone", "legal", "completed", "deposits", "legalcost", "webmiss", "giftclaw", "alerts", "dun", "plans", "autodel"], LIVE_PERM = ["legalView", "depView", "giftView", "dunUse", "planUse", "partnerView", "logView", "doneView", "costView", "giftPays", "taxUse", "suitView", "alertView", "giftAgents", "giftProofs", "giftDone", "giftImport", "giftExport"];
 const scopeRows = () => { const o = {}; SCOPE_ITEMS.forEach(x => { o["scope_" + x[0]] = S.scope[x[0]] ? 1 : 0; }); PERM_ITEMS.forEach(x => { o["perm_" + x[0]] = Math.max(0, x[2].findIndex(op => op[0] === S.perm[x[0]])); }); return o; };
 function applyScopeFromRetention(){
   const r = S.retention || {};
@@ -5175,13 +5183,13 @@ function scopeCard(){
   const live = S.mode === "live";
   return '<div class="sec">승인 범위</div><div class="card form"><p class="muted small" style="margin:0 0 10px">승인(허가)받은 범위만 켜 두세요. 끈 기능은 <b>모든 사용자 화면에서 사라져요</b>. ' + (live ? "체크를 바꾸면 바로 저장돼서 모두에게 적용돼요." : "미리보기라 새로고침하면 처음 상태로 돌아와요.") + '</p><div class="row" style="margin-bottom:12px"><span class="muted small">프리셋</span><button class="btn-line btn-small" data-act="scopepreset" data-v="now">승인 전 (달력만)</button><button class="btn-line btn-small" data-act="scopepreset" data-v="base">선행 + 1단계</button><button class="btn-line btn-small" data-act="scopepreset" data-v="all">전체 켜기</button></div>' +
     '<div class="scope-grid">' + SCOPE_ITEMS.map(x => { const off = live && !LIVE_SCOPE.includes(x[0]), need = scopeNeed(x[0]); return '<label class="scope-it' + (off ? " off" : "") + '"><input type="checkbox" class="scope-on" data-k="' + x[0] + '"' + (S.scope[x[0]] && !off ? " checked" : "") + (off ? " disabled" : "") + '><span class="scope-t"><b>' + esc(x[1]) + '</b></span><span class="scope-tag' + (need ? " warn" : "") + '">' + (off ? "서버 연동 준비 중" : need || esc(x[2])) + "</span></label>"; }).join("") + "</div>" +
-    '<div class="sec" style="margin:16px 0 8px;font-size:14px">부여 권한</div><div class="row" style="margin-bottom:6px;gap:8px;flex-wrap:wrap;align-items:center"><span class="muted small">빠른 설정</span><button class="btn-line btn-small" data-act="permpreset" data-v="nosales">영업자 계정에는 업체 화면 숨기기</button><button class="btn-line btn-small" data-act="permpreset" data-v="all">모두 처음 상태로</button></div>' + permGroupHtml("view", "화면 보기 (이 화면을 누가 볼 수 있나요)", live) + permGroupHtml("use", "기능 사용 (누가 처리할 수 있나요)", live) + '<p class="muted small" style="margin:10px 0 0"><b>영업자 제외 모두</b>는 영업자로 등록한 사람의 계정(계정의 부서=영업팀 · 이름=영업자 이름으로 연결돼요)만 빼요. 법률진행 등록·수정은 항상 관리자와 환수관리팀만, 삭제·승인 기준·계정 관리는 관리자만 할 수 있어요. <b>이 설정은 화면에서 메뉴와 기능을 보이거나 숨기는 범위예요.</b> 데이터 접근 자체는 서버의 권한 규칙이 따로 지키고, 지금은 로그인한 계정이면 서버 데이터를 읽을 수 있어요(영업자 본인 고객만 읽게 막는 건 서버 설정을 따로 해야 해요).</p></div>'; }
+    '<div class="sec" style="margin:16px 0 8px;font-size:14px">부여 권한</div><div class="row" style="margin-bottom:6px;gap:8px;flex-wrap:wrap;align-items:center"><span class="muted small">빠른 설정</span><button class="btn-line btn-small" data-act="permpreset" data-v="nosales">영업자 계정에는 업체 관련 모두 숨기기</button><button class="btn-line btn-small" data-act="permpreset" data-v="salesonly">영업자는 고객 현황·환수 대상만</button><button class="btn-line btn-small" data-act="permpreset" data-v="all">모두 처음 상태로</button></div>' + PERM_GROUPS.map(g => permGroupHtml(g[0], g[1], live)).join("") + permPreviewHtml() + '<p class="muted small" style="margin:10px 0 0"><b>영업자 제외 모두</b>는 영업자로 등록한 사람의 계정(계정의 부서=영업팀 · 이름=영업자 이름으로 연결돼요)만 빼요. 법률진행 등록·수정은 항상 관리자와 환수관리팀만, 삭제·승인 기준·계정 관리는 관리자만 할 수 있어요. <b>이 설정은 화면에서 메뉴와 기능을 보이거나 숨기는 범위예요.</b> 데이터 접근 자체는 서버의 권한 규칙이 따로 지키고, 지금은 로그인한 계정이면 서버 데이터를 읽을 수 있어요(영업자 본인 고객만 읽게 막는 건 서버 설정을 따로 해야 해요).</p></div>'; }
 
 async function v51Act(a, el){
   if (a === "logexp"){ S.logOpen = S.logOpen || {}; S.logOpen[el.dataset.p] = el.dataset.o !== "1"; renderTab(); return true; }
   if (a === "logall"){ S.logOpen = {}; const v = el.dataset.v === "1"; Array.from(new Set(S.actions.map(x => x.partner))).forEach(p => { S.logOpen[p] = v; }); renderTab(); return true; }
   if (a === "logflat"){ S.logFlat = !S.logFlat; renderTab(); return true; }
-  if (a === "giftxl"){ exportGifts(); return true; }
+  if (a === "giftxl"){ if (!can.giftExport()){ toast("엑셀 내려받기 권한이 없어요.", true); return true; } exportGifts(); return true; }
   return false;
 }
 
@@ -6305,10 +6313,13 @@ async function changeTaxAll(partner, status){
    v97: 세부 권한 — 화면별로 누가 볼 수 있는지 / 영업자 계정 제외
    ===================================================================== */
 const isSales = () => !!(S.member && (S.agents || []).some(a => a.team === S.member.dept && a.name === S.member.name));
-const permOk = k => { if (!S.role) return false; if (S.role === "admin") return true; const v = (S.perm && S.perm[k]) || "all"; return v === "all" ? true : v === "nosales" ? !isSales() : v === "action" ? S.role === "editor" : false; };
+const permOk = k => { if (!S.role) return false; if (S.role === "admin") return true; const v = (S.perm && S.perm[k]) || "all"; return v === "all" ? true : v === "nosales" ? !isSales() : v === "action" ? S.role === "editor" : v === "actionns" ? (S.role === "editor" && !isSales()) : false; };
+const actionPerm = k => { if (S.role === "admin") return true; if (S.role !== "editor") return false; const v = (S.perm && S.perm[k]) || "action"; return v === "admin" ? false : v === "actionns" ? !isSales() : true; };
 can.partnerView = () => permOk("partnerView"); can.logView = () => permOk("logView"); can.doneView = () => permOk("doneView");
 can.costView = () => can.legal() && permOk("costView"); can.giftPays = () => can.giftView() && permOk("giftPays");
-can.suit = () => S.perm.suitView === "admin" ? S.role === "admin" : can.action();
+can.suit = () => actionPerm("suitView") && can.action();
+can.dunUse = () => actionPerm("dunUse"); can.planUse = () => actionPerm("planUse"); can.depView = () => actionPerm("depView"); can.tax = () => actionPerm("taxUse");
+can.alertView = () => permOk("alertView"); can.giftAgents = () => can.giftView() && permOk("giftAgents"); can.giftProofs = () => can.giftView() && permOk("giftProofs"); can.giftDone = () => can.giftView() && permOk("giftDone"); can.giftExport = () => can.giftView() && permOk("giftExport"); can.giftImport = () => actionPerm("giftImport") && can.action();
 Object.keys(PERM_DEFAULT).forEach(k => { if (S.perm[k] === undefined) S.perm[k] = PERM_DEFAULT[k]; });
 function giftTabGuard(){ const t = S.giftTab; if (((t === "pays" || t === "proofs") && !can.giftPays()) || (t === "suits" && !can.suit()) || (t === "done" && !can.doneView()) || (t === "import" && !can.action())) S.giftTab = "dash"; }
 function permGuard(){
@@ -6318,6 +6329,31 @@ function permGuard(){
 }
 function permSelHtml(x, live){ const off = live && !LIVE_PERM.includes(x[0]); return '<div><label class="f" for="perm-' + x[0] + '">' + esc(x[1]) + (off ? ' <span class="scope-tag">준비 중</span>' : "") + '</label><select class="perm-sel" id="perm-' + x[0] + '" data-k="' + x[0] + '" style="width:100%"' + (off ? " disabled" : "") + ">" + x[2].slice().sort((a, b) => (PERM_RANK[a[0]] || 0) - (PERM_RANK[b[0]] || 0)).map(o => '<option value="' + o[0] + '"' + (S.perm[x[0]] === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>").join("") + "</select></div>"; }
 const permGroupHtml = (g, title, live) => '<div class="muted small" style="margin:12px 0 6px"><b>' + title + '</b></div><div class="grid-f">' + PERM_ITEMS.filter(x => x[3] === g).map(x => permSelHtml(x, live)).join("") + "</div>";
+
+/* =====================================================================
+   v98: 세부 권한 확장 — 업체 관련 모두 / 고객환수관리 세부 탭 / 기능, 계정 종류별 미리 보기
+   ===================================================================== */
+const PERM_SALES_HIDE_PARTNER = { partnerView: "nosales", alertView: "nosales", logView: "nosales", doneView: "nosales", legalView: "nosales", costView: "nosales", depView: "actionns", dunUse: "actionns", planUse: "actionns", taxUse: "actionns" };
+const PERM_SALES_HIDE_GIFT = { giftAgents: "nosales", giftPays: "nosales", giftProofs: "nosales", giftDone: "nosales", giftExport: "nosales", giftImport: "actionns", suitView: "actionns" };
+Object.keys(PERM_DEFAULT).forEach(k => { if (S.perm[k] === undefined) S.perm[k] = PERM_DEFAULT[k]; });
+function giftTabKeys(){ return [["dash", "현황", true], ["agents", "영업자별", can.giftAgents()], ["list", "환수 대상", true], ["import", "가져오기", can.giftImport()], ["suits", "소송·집행", can.suit()], ["done", "완료", can.giftDone()], ["pays", "상환 기록", can.giftPays()], ["proofs", "증빙 기록", can.giftProofs()]].filter(x => x[2]).map(x => ({ v: x[0], l: x[1] })); }
+function giftTabGuard(){ const known = ["dash", "agents", "list", "import", "suits", "done", "pays", "proofs"]; if (known.includes(S.giftTab) && !giftTabKeys().some(x => x.v === S.giftTab)) S.giftTab = "dash"; }
+/* 계정 종류별로 보이는 메뉴 미리 보기 (관리자 화면에서 그 계정으로 로그인한 것처럼 계산해 봐요) */
+function permMenusFor(role, agent){
+  const sv = { role: S.role, member: S.member, gt: S.giftTab }; let out = [];
+  try {
+    S.role = role; S.member = agent ? { email: "x", name: agent.name, dept: agent.team, role } : { email: "x", name: "-", dept: "-", role };
+    TOPMENU.forEach(g => g.items.forEach(it => { if (navAllowed(it[0]) && (!it[4] || it[4]())) out.push(g.label + " · " + it[2]); }));
+    if (navAllowed("gift")) out.push("고객환수관리 탭 · " + giftTabKeys().map(x => x.l).join(", "));
+    if (navAllowed("upload")) out.push("정산서 등록"); if (navAllowed("view")) out.push("업체조회");
+  } finally { S.role = sv.role; S.member = sv.member; S.giftTab = sv.gt; }
+  return Array.from(new Set(out));
+}
+function permPreviewHtml(){
+  const ag = (S.agents || [])[0], kinds = [["영업자 계정 (열람)", "viewer", ag || null, true], ["영업자 계정 (처리 담당)", "editor", ag || null, true], ["일반 열람 계정", "viewer", null, false], ["처리 담당 (영업자 아님)", "editor", null, false]];
+  const body = kinds.map(([lbl, role, agent, needAg]) => needAg && !agent ? '<div><b>' + lbl + '</b><div class="muted small">영업자를 먼저 등록하면 미리 볼 수 있어요.</div></div>' : '<div><b>' + lbl + '</b><ul style="margin:4px 0 0 16px;padding:0;font-size:13px;line-height:1.55">' + (permMenusFor(role, agent).map(x => "<li>" + esc(x) + "</li>").join("") || '<li class="muted">볼 수 있는 메뉴가 없어요</li>') + "</ul></div>").join("");
+  return '<details class="perm-prev" style="margin-top:14px"><summary class="lnk" style="font-weight:600">계정 종류별로 보이는 메뉴 미리 보기</summary><div class="muted small" style="margin:6px 0 8px">지금 설정으로 각 계정이 어떤 메뉴를 보게 되는지 계산해서 보여 줘요. (관리자는 항상 모두 보여요)</div><div class="grid-f" style="align-items:start">' + body + "</div></details>";
+}
 
 boot();
 
