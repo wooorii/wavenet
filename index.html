@@ -800,6 +800,11 @@ td.suit-flow{min-width:480px;max-width:620px}
 .ag-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ag-tbl .btn-small{height:32px;padding:0 12px;white-space:nowrap}
 
+/* ===== v96: 상태 칸 정렬(배지를 세로로) ===== */
+.st-stack{display:inline-flex;flex-direction:column;align-items:center;gap:4px}
+.st-stack .badge{white-space:nowrap}
+.st-wait{font-size:11px;padding:2px 9px}
+
 </style>
 </head>
 <body>
@@ -2507,7 +2512,7 @@ document.addEventListener("click", async e => {
 document.addEventListener("change", async e => {
   const t = e.target;
   if (v23Change(e) || v22Change(e) || v21Change(e) || v20Change(e) || v19Change(e) || v17Change(e)) return;
-  if (t.dataset && t.dataset.tax){ await changeTax(t.dataset.p, t.dataset.d, t.value); return; }
+  if (t.dataset && t.dataset.taxall){ await changeTaxAll(t.dataset.p, t.value); return; } if (t.dataset && t.dataset.tax){ await changeTax(t.dataset.p, t.dataset.d, t.value); return; }
   if (t.id === "vp"){ S.sel.partner = t.value; S.sel.date = ""; renderTab(); }
   else if (t.id === "va"){ agentPick(t.value); }
   else if (t.id === "vd"){ S.sel.date = t.value; renderTab(); }
@@ -3188,8 +3193,11 @@ function groupRows(rows){
 }
 function grpTaxCell(g){
   if (g.rows.length === 1) return taxCtl(g.rows[0]);
-  const c = {}; g.rows.filter(r => r.tax_type !== "원천세").forEach(r => { c[r.tax_status] = (c[r.tax_status] || 0) + 1; });
-  return '<span class="muted small">' + (Object.keys(c).map(k => esc(k) + " " + c[k]).join(" · ") || "미해당") + "</span>";
+  const rs = g.rows.filter(r => r.tax_type !== "원천세"), c = {}; rs.forEach(r => { c[r.tax_status] = (c[r.tax_status] || 0) + 1; });
+  const label = TAX_STATES.filter(s => c[s]).map(s => s + " " + c[s]).join(" · ") || "미해당";
+  if (!rs.length || !can.tax()) return '<span class="muted small">' + esc(label) + "</span>";
+  const low = Math.min(...rs.map(r => taxIdx(r.tax_status)));
+  return '<select class="taxsel t' + low + '" data-taxall="1" data-p="' + esc(g.partner) + '" title="이 업체의 세금계산서 ' + rs.length + '건을 한꺼번에 바꿔요 (펼치면 건별로도 바꿀 수 있어요)" aria-label="세금계산서 일괄 변경"><option value="" selected>' + esc(label) + "</option>" + TAX_STATES.map(s => '<option value="' + s + '">모두 ' + s + "(으)로</option>").join("") + "</select>";
 }
 function ovRow(r, cls, showTax, showLegal){
   const lc = showLegal ? legalOf(r) : null;
@@ -3208,7 +3216,7 @@ function grpRow(g, showTax, showLegal){
   const planned = FEAT.plans ? g.rows.filter(r => S.plans.some(q => q.partner === r.partner && q.settle_dates.includes(r.settle_date) && ["진행", "불이행"].includes(planInfo(q).status))) : [];
   const ageTd = n === 1 ? ageCell(g.rows[0]) : '<td class="' + (g.age != null && g.age >= S.aging ? "old" : "muted") + '">' + (g.age == null ? "" : g.age + "일") + (planned.length ? ' <span class="badge b-sky">약정 ' + planned.length + "</span>" : "") + "</td>";
   return '<tr class="click grp' + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + '</button> <span class="muted small">' + n + "건" + (g.nOpen && g.nOpen !== n ? " · 미해결 " + g.nOpen : "") + '</span></td><td class="l"><b>' + p + '</b> ' + wmBadgeG(g) + '</td><td class="muted">' + (types.length > 1 ? "혼합" : esc(types[0])) + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") +
-    '<td class="n">' + mny(g.claw_sum) + '</td><td class="n muted">' + mny(g.normal_sum) + '</td><td class="n"><b>' + mny(g.unresolved) + "</b></td><td>" + (badge(g.status) + (g.rows.some(taxHold) ? ' <span class="badge b-amber">세금계산서 대기' + (g.rows.filter(taxHold).length > 1 ? ' ' + g.rows.filter(taxHold).length : '') + '</span>' : '')) + "</td>" + ageTd + lg + "</tr>";
+    '<td class="n">' + mny(g.claw_sum) + '</td><td class="n muted">' + mny(g.normal_sum) + '</td><td class="n"><b>' + mny(g.unresolved) + "</b></td><td>" + grpStatusBadge(g) + "</td>" + ageTd + lg + "</tr>";
 }
 function overviewTable(){
   const rows = sortedRows(), showLegal = S.legalOK && can.legal(), showTax = S.taxOK, grouped = S.grpMode;
@@ -4151,7 +4159,7 @@ function grpRowRead(g, showTax, showLegal){
   const planned = FEAT.plans ? g.rows.filter(r => S.plans.some(q => q.partner === r.partner && q.settle_dates.includes(r.settle_date) && ["진행", "불이행"].includes(planInfo(q).status))) : [];
   const ageT = n === 1 ? '<div class="agetxt ' + (g.rows[0].age >= S.aging ? "old" : "muted") + '">' + (g.rows[0].age == null ? "" : ageInner(g.rows[0]) + (/일$/.test(ageInner(g.rows[0])) ? " 경과" : "")) + "</div>" : '<div class="agetxt ' + (g.age != null && g.age >= S.aging ? "old" : "muted") + '">' + (g.age == null ? "" : "가장 오래된 " + g.age + "일") + (planned.length ? ' <span class="badge b-sky">약정 ' + planned.length + "</span>" : "") + "</div>";
   const urg = g.age == null ? "" : g.age >= S.aging ? "urg-hi" : g.age >= Math.ceil(S.aging / 2) ? "urg-mid" : "";
-  return '<tr class="click grp rrow ' + urg + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + "</button> <b>" + p + "</b> " + wmBadgeG(g) + agentBadge(g.partner) + '<div class="muted small">' + (types.length > 1 ? "세무 혼합" : esc(types[0])) + " · 정산서 " + n + "건" + (g.nOpen && g.nOpen !== n ? " (미해결 " + g.nOpen + ")" : "") + '</div></td><td class="n"><div class="amt">' + mny(g.unresolved) + '</div><div class="amt-s">' + amtSub(g.claw_sum, g.normal_sum) + "</div></td><td>" + (badge(g.status) + (g.rows.some(taxHold) ? ' <span class="badge b-amber">세금계산서 대기' + (g.rows.filter(taxHold).length > 1 ? ' ' + g.rows.filter(taxHold).length : '') + '</span>' : '')) + ageT + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") + lg + memoTd("partner", g.partner, g.partner) + "</tr>";
+  return '<tr class="click grp rrow ' + urg + (lgOn ? " lgsel" : "") + '" data-act="open" data-p="' + p + '" data-d="' + g.settle_date + '"><td class="l"><button class="exp" data-act="grpexp" data-p="' + p + '" aria-expanded="' + open + '" aria-label="' + p + ' 주차별 정산서 ' + (open ? "접기" : "펼치기") + '">' + (open ? "▾" : "▸") + "</button> <b>" + p + "</b> " + wmBadgeG(g) + agentBadge(g.partner) + '<div class="muted small">' + (types.length > 1 ? "세무 혼합" : esc(types[0])) + " · 정산서 " + n + "건" + (g.nOpen && g.nOpen !== n ? " (미해결 " + g.nOpen + ")" : "") + '</div></td><td class="n"><div class="amt">' + mny(g.unresolved) + '</div><div class="amt-s">' + amtSub(g.claw_sum, g.normal_sum) + "</div></td><td>" + grpStatusBadge(g) + ageT + "</td>" + (showTax ? "<td>" + grpTaxCell(g) + "</td>" : "") + lg + memoTd("partner", g.partner, g.partner) + "</tr>";
 }
 function overviewTableRead(){
   let rows = sortedRows().filter(r => (!S.f.aged || (r.age != null && r.age >= S.aging)) && (!S.f.lgany || (S.legalOK && can.legal() && legalOf(r))));
@@ -6253,7 +6261,7 @@ const agAcctNotice = () => '<p class="muted small" style="margin:8px 0 0"><b>알
    - 원천세: 세금계산서가 없으므로 환수 입금이 확인되면 바로 완료
    - 자동 삭제도 완료된(승인된) 건만 대상
    ===================================================================== */
-const statusBadge = r => badge(r.status) + (taxHold(r) ? ' <span class="badge b-amber">세금계산서 대기</span>' : "");
+const statusBadge = r => taxHold(r) ? '<span class="st-stack">' + badge(r.status) + '<span class="badge b-amber st-wait">세금계산서 대기</span></span>' : badge(r.status);
 const taxWaitChip = (rows, chip) => { const n = rows.filter(taxHold).length; return n ? chip("taxwait", "세금계산서 대기", n) : ""; };
 function adminTaxGate(){
   if (!(FEAT.completed && can.manage())) return "";
@@ -6261,6 +6269,17 @@ function adminTaxGate(){
   return '<div class="sec">완료 판단 · 세금계산서</div><div class="card form"><p class="muted small" style="margin:0 0 10px">환수를 다 받아도 <b>정발행·역발행 정산서는 세금계산서가 승인</b>될 때까지 목록에 남아요(완료 메뉴로 넘어가지 않아요). <b>원천세</b>는 세금계산서가 없어서 환수 입금이 확인되면 바로 완료로 넘어가요. 자동 삭제도 완료된 건만 대상이에요. 세금계산서 순서는 미처리 → 발행 → 승인이에요.</p>' +
     '<div class="grid-f"><div><label class="f" for="tgon">세금계산서 승인 확인</label><select id="tgon"><option value="1"' + (on ? " selected" : "") + '>켜기 (승인될 때까지 목록에 남김)</option><option value="0"' + (on ? "" : " selected") + '>끄기 (환수만 끝나면 완료)</option></select></div><div><label class="f" for="tgfrom">적용 시작 정산일 (선택)</label><input type="date" id="tgfrom" value="' + esc(from) + '"><div class="muted small" style="margin-top:4px">이 날짜보다 이전 정산일의 정산서는 세금계산서와 상관없이 환수가 끝나면 완료로 봐요. 비우면 모든 정산서에 적용해요.</div></div></div>' +
     '<div class="row" style="margin-top:12px;gap:12px;align-items:center"><button class="btn-main" style="height:44px" data-act="taxgatesave"' + (canSave ? "" : " disabled") + '>저장</button><span class="muted small">지금 환수는 끝났지만 세금계산서 대기 중인 정산서 <b class="' + (hold ? "red" : "") + '">' + hold + "건</b></span></div>" + (canSave ? "" : '<div class="notice" style="margin-top:10px">이 설정을 저장하려면 서버 설정 6번(SQL 06)이 필요해요. 지금은 기본값(켜기 · 모든 정산서)으로 동작해요.</div>') + "</div>";
+}
+
+/* ---------- v96: 상태 칸 정렬 · 업체의 세금계산서 일괄 변경 ---------- */
+const grpStatusBadge = g => { const n = g.rows.filter(taxHold).length; return n ? '<span class="st-stack">' + badge(g.status) + '<span class="badge b-amber st-wait">세금계산서 대기' + (n > 1 ? " " + n : "") + "</span></span>" : badge(g.status); };
+async function changeTaxAll(partner, status){
+  if (!status || !TAX_STATES.includes(status)){ renderTab(); return; }
+  const rs = S.rows.filter(r => r.partner === partner && r.tax_type !== "원천세" && r.tax_status !== status);
+  if (!rs.length){ toast("이미 모두 '" + status + "' 상태예요."); renderTab(); return; }
+  if (!confirm(partner + "의 정산서 " + rs.length + "건의 세금계산서를 모두 '" + status + "'(으)로 바꿀까요?\n(원천세 건은 제외돼요)")){ renderTab(); return; }
+  let ok = 0; try { for (const r of rs){ await API.setTaxStatus(r.partner, r.settle_date, status); ok++; } } catch (err) { await reload(); renderTab(); toast((ok ? ok + "건은 바꿨고, " : "") + (err.message || String(err)), true); return; }
+  await reload(); renderTab(); toast(partner + " 정산서 " + ok + "건의 세금계산서를 '" + status + "'(으)로 바꿨어요.");
 }
 
 boot();
