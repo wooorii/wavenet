@@ -1548,13 +1548,15 @@ function makeDemoAPI(){
 }
 
 async function fetchAll(table, orderCol){
-  let all = [], from = 0; const size = 1000;
+  let all = [], from = 0, total = null; const size = 1000;
   for (;;){
-    const { data, error } = await S.sb.from(table).select("*").order(orderCol || "id", { ascending: true }).range(from, from + size - 1);
+    const { data, error, count } = await S.sb.from(table).select("*", { count: "exact" }).order(orderCol || "id", { ascending: true }).range(from, from + size - 1);
     if (error) throw error;
-    all = all.concat(data || []);
-    if (!data || data.length < size) break;
-    from += size;
+    if (total == null && typeof count === "number") total = count;
+    const n = (data || []).length; all = all.concat(data || []);
+    if (!n) break;
+    if (total != null ? all.length >= total : n < size) break;
+    from += n;
   }
   return all;
 }
@@ -3856,7 +3858,8 @@ async function v22Act(a, el){
     case "giftimportcancel": S.giftStaged = null; renderTab(); return true;
     case "giftimportok": {
       const st = S.giftStaged; if (!st || !st.items) return true; const items = st.items.filter(i => i.kind !== "error" && i.kind !== "same");
-      const r = await API.giftImport(items, { webMissing: FEAT.webmiss && S.giftWm }); S.giftStaged = null; S.giftTab = "list"; await reload(); renderTab(); toast("신규 " + r.add + "건을 추가하고 " + r.upd + "건을 갱신했어요." + (r.link ? " (수기 등록 " + r.link + "건은 어드민 건과 연결했어요)" : "")); return true;
+      let r; try { r = await API.giftImport(items, { webMissing: FEAT.webmiss && S.giftWm }); } catch (e) { S.giftStaged = null; try { await reload(); } catch (e2) { /* 아래 안내 */ } renderTab(); toast(/duplicate key|23505|_pkey/i.test(String(e.message)) ? "같은 고객 번호가 서버에 이미 있어서 일부를 저장하지 못했어요. 화면을 서버 기준으로 새로 불러왔으니 같은 파일을 한 번 더 올려 주세요. 이미 저장된 고객은 건너뛰고 나머지를 이어서 저장해요." : "가져오기를 끝내지 못했어요: " + e.message + " (일부는 저장됐을 수 있어요. 같은 파일을 다시 올리면 이어서 저장해요.)", true); return true; }
+      S.giftStaged = null; S.giftTab = "list"; await reload(); renderTab(); toast("신규 " + r.add + "건을 추가하고 " + r.upd + "건을 갱신했어요." + (r.recovered ? " (서버에 이미 있던 " + r.recovered + "명은 갱신으로 처리했어요)" : "") + (r.link ? " (수기 등록 " + r.link + "건은 어드민 건과 연결했어요)" : "")); return true;
     }
     case "giftlegal": {
       const g = S.gifts.find(x => x.id === S.giftId); if (!g) return true; const sel = $("#gst-" + d.s), val = sel ? sel.value : "";
@@ -4456,26 +4459,30 @@ makeLiveAPI = function(){
   const row = (f, extra) => Object.assign({ status: f.status, name_mask: f.name_mask, phone_mask: f.phone_mask || "", svc_no: f.svc_no, open_date: f.open_date || null, team: f.team, team_code: f.team_code || "", agent: f.agent || "", occur_date: f.occur_date || null, reason: f.reason, total: f.total, adjust: f.adjust, need: f.need, unrec: f.unrec }, gx(f), extra || {});
   const flds = f => Object.assign({ status: f.status, svc_no: f.svc_no, open_date: f.open_date || null, team: f.team, team_code: f.team_code || "", agent: f.agent || "", occur_date: f.occur_date || null, reason: f.reason, total: f.total, adjust: f.adjust, need: f.need, unrec: f.unrec }, gx(f));
   base.giftImport = async function(items, opt){
-    let add = 0, upd = 0, same = 0, link = 0; const T = todayISO(), fresh = [], legal = [];
+    let add = 0, upd = 0, same = 0, link = 0, recovered = 0; const T = todayISO(), fresh = [], legal = [];
+    /* 화면 목록에는 없지만 서버에는 이미 있는 고객(지난번 가져오기가 중간에 끊긴 경우 등)을 먼저 찾아서, 같은 번호로 또 넣으려다 실패하지 않게 해요 */
+    const have = new Set(S.gifts.map(g => g.id)), missingIds = items.filter(it => it.fields && !have.has(it.id)).map(it => it.id), onServer = new Map();
+    for (const part of chunk(missingIds, 150)){ const r0 = await tbl("gifts").select("id,done_at,app_adj,status").in("id", part); if (!r0.error) (r0.data || []).forEach(x => onServer.set(x.id, x)); }
     if (!(S.caps && S.caps.gifttag) && items.some(it => it.fields && (it.fields.status === "환수포기" || !it.fields.open_date || !it.fields.occur_date))) throw new Error("이 파일에는 환수포기 상태나 날짜가 빈 건이 있어요. 서버 설정 15(15_고객가져오기.sql)를 먼저 돌려 주세요.");
     for (const it of items){
-      const ex = S.gifts.find(g => g.id === it.id), f = it.fields;
+      let ex = S.gifts.find(g => g.id === it.id); const f = it.fields, stale = !ex && onServer.has(it.id);
+      if (stale){ ex = Object.assign({ id: it.id }, onServer.get(it.id)); it.paysChanged = true; recovered++; }
       if (!ex && it.linkId){
         const m = S.gifts.find(g => g.id === it.linkId);
         if (m){ ok(await tbl("gifts").update(Object.assign(flds(f), { name_mask: f.name_mask, phone_mask: f.phone_mask || "", id: it.id, manual: false, linked: true, done_at: f.status === "환수중" ? null : (m.done_at || T) })).eq("id", it.linkId).select()); link++; continue; }
       }
       if (!ex){ fresh.push(row(f, { id: it.id, web_missing: !!(opt && opt.webMissing), done_at: f.status === "환수중" ? null : T })); legal.push(Object.assign({ gift_id: it.id }, it.legal)); add++; }
-      else if (giftDiff(ex, f).length || it.paysChanged || it.piiNew || it.srcNew){ ok(await tbl("gifts").update(Object.assign(flds(f), { done_at: f.status === "환수중" ? null : (ex.done_at || T) }, (S.caps && S.caps.giftadj) ? { app_adj: 0 } : {})).eq("id", it.id).select()); upd++; }
+      else if (stale || giftDiff(ex, f).length || it.paysChanged || it.piiNew || it.srcNew){ ok(await tbl("gifts").update(Object.assign(flds(f), { done_at: f.status === "환수중" ? null : (ex.done_at || T) }, (S.caps && S.caps.giftadj) ? { app_adj: 0 } : {})).eq("id", it.id).select()); upd++; }
       else { if ((ex.app_adj || 0) > 0 && S.caps && S.caps.giftadj) ok(await tbl("gifts").update({ app_adj: 0 }).eq("id", it.id).select()); same++; }
     }
     for (const part of chunk(fresh, 200)) ok(await tbl("gifts").insert(part));
     for (const part of chunk(legal, 200)) ok(await tbl("gift_legal").insert(part));
     /* 입금내역: 새 고객은 모두, 이미 있는 고객은 파일 입금내역이 달라진 경우만 다시 넣음 */
     const payRows = [], payDel = [];
-    for (const it of items){ if (it.kind === "link" || !it.pays) continue; const ex = S.gifts.find(g => g.id === it.id); if (ex && !it.paysChanged) continue; if (ex) payDel.push(it.id); it.pays.forEach(p => payRows.push({ gift_id: it.id, date: p.date, amount: p.amount, payer: p.payer || "", corp: p.corp, dept: "파일" })); }
+    for (const it of items){ if (it.kind === "link" || !it.pays) continue; const ex = S.gifts.find(g => g.id === it.id) || onServer.get(it.id); if (ex && !it.paysChanged) continue; if (ex) payDel.push(it.id); it.pays.forEach(p => payRows.push({ gift_id: it.id, date: p.date, amount: p.amount, payer: p.payer || "", corp: p.corp, dept: "파일" })); }
     for (const part of chunk(payDel, 100)){ const r = await tbl("gift_pays").delete().in("gift_id", part).eq("corp", GIFT_FILE_CORP).select(); if (r.error) throw new Error("기존 파일 입금내역을 지우지 못했어요: " + r.error.message); }
     for (const part of chunk(payRows, 300)) ok(await tbl("gift_pays").insert(part));
-    return { add, upd, same, link, pays: payRows.length };
+    return { add, upd, same, link, recovered, pays: payRows.length };
   };
   base.giftAdd = async function(f, opt){
     const day = todayISO().replace(/-/g, ""); let seq = S.gifts.filter(x => String(x.id).startsWith("M" + day)).length + 1;
