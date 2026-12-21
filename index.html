@@ -813,6 +813,12 @@ td.suit-flow{min-width:480px;max-width:620px}
 .pay-tbl tbody tr:nth-child(odd){background:#F8FAFC}
 .pay-tbl .amt{font-weight:800;font-size:16px;color:#0B1F4B}
 
+/* ===== v105: 환수 대상 목록 표기 정리 ===== */
+.gl-tbl td.nw,.gl-tbl th.nw{white-space:nowrap}
+.gl-tbl td.n{white-space:nowrap}
+.gl-tbl td.gl-reason{min-width:180px;max-width:260px;white-space:normal;word-break:keep-all;line-height:1.4}
+.gl-tbl td{vertical-align:middle}
+
 </style>
 </head>
 <body>
@@ -3936,8 +3942,8 @@ function giftListView(){
     '<div class="row" style="padding:0 18px 10px;gap:10px;flex-wrap:wrap"><select id="giftteam" aria-label="유치부서"><option value="">유치부서 전체</option>' + teams.map(t => "<option" + (f.team === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") + "</select>" + agSel + '<select id="giftreason" aria-label="환수 사유"><option value="">사유 전체</option>' + reasons.map(t => "<option" + (f.reason === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") + "</select>" + legalSel +
     cc("over", "1년 초과", S.gifts.filter(g => giftDays(g) > 365).length) + cc("rule", "규칙 확인 필요", giftOpen().filter(g => giftRule(g).state !== "ok").length) + cc("legal", "법적 단계 진행 중", S.gifts.filter(g => giftStageNow(g) >= 0).length) + cc("manual", "수기 등록", S.gifts.filter(g => g.manual).length) + "</div>" +
     '<div class="filter-note">' + list.length + "건 표시" + (list.length > (S.giftLimit || 300) ? " · 앞의 " + (S.giftLimit || 300) + "건만 그렸어요" : "") + (S.gifts.some(g => g.pii) ? " · 환수중 고객은 이름·연락처를 가림 없이 보여요 (환수완료·비대상·포기가 되면 자동으로 가려져요)" : "") + (act ? ' · 영업자 <b>' + esc(act.name) + '</b> <a href="#" data-act="agentclear">영업자 필터 해제</a>' : "") + "</div>" +
-    (list.length ? '<div class="tw"><table style="min-width:' + (can.giftPayAny() ? 1510 : 1420) + 'px"><thead><tr><th>상태</th>' + (S.handlerOK ? '<th>처리처</th>' : '') + '<th class="l">고객</th><th>연락처</th><th class="l">가입서비스번호</th><th>개통일 → 발생일</th><th class="l">유치부서 · 유치자</th><th class="l">사유</th><th class="n">환수 필요</th><th class="n">미환수</th><th>법률진행</th>' + (S.memoOK ? '<th>이력</th>' : '') + (can.giftPayAny() ? '<th>입금</th>' : '') + '</tr></thead><tbody>' +
-      list.slice(0, S.giftLimit || 300).map(g => '<tr class="click' + (S.giftLg === g.id ? " lgsel" : "") + '" data-act="giftopen" data-id="' + g.id + '"><td>' + giftStatusBadge(g.status, g) + '</td>' + (S.handlerOK ? giftHandlerTd(g) : '') + '<td class="l"><b>' + esc(g.name_mask) + "</b> " + giftWm(g) + giftManual(g) + '</td><td class="muted">' + esc(g.phone_mask) + '</td><td class="l">' + esc(g.svc_no) + '</td><td class="muted">' + shortMD(g.open_date) + " → " + shortMD(g.occur_date) + ' <span class="' + (giftDays(g) > 365 ? "red" : "") + '">(' + giftDays(g) + '일)</span></td><td class="l small">' + esc(g.team) + '<br><span class="muted">' + esc(g.agent) + '</span></td><td class="l">' + esc(g.reason) + '</td><td class="n">' + fmt(g.need) + giftRuleChip(g) + '</td><td class="n"><b>' + mny(g.unrec) + "</b></td><td>" + giftLegalCell(g) + "</td>" + memoTd("gift", g.id, g.name_mask) + giftPayTd(g) + "</tr>").join("") + "</tbody></table></div>" + giftMoreBtn(list) :
+    (list.length ? '<div class="tw"><table class="gl-tbl" style="min-width:' + (can.giftPayAny() ? 1700 : 1610) + 'px"><thead><tr><th>상태</th>' + (S.handlerOK ? '<th>처리처</th>' : '') + '<th class="l">고객</th><th>연락처</th><th class="l">가입서비스번호</th><th>개통일 → 발생일</th><th class="l">유치부서 · 유치자</th><th class="l">사유</th><th class="n">환수 필요</th><th class="n">미환수</th><th>법률진행</th>' + (S.memoOK ? '<th>이력</th>' : '') + (can.giftPayAny() ? '<th>입금</th>' : '') + '</tr></thead><tbody>' +
+      list.slice(0, S.giftLimit || 300).map(g => '<tr class="click' + (S.giftLg === g.id ? " lgsel" : "") + '" data-act="giftopen" data-id="' + g.id + '"><td>' + giftStatusBadge(g.status, g) + '</td>' + (S.handlerOK ? giftHandlerTd(g) : '') + '<td class="l"><b>' + esc(g.name_mask) + "</b> " + giftWm(g) + giftManual(g) + '</td><td class="muted nw">' + esc(g.phone_mask) + '</td><td class="l nw">' + (g.svc_no ? esc(g.svc_no) : '<span class="muted">-</span>') + '</td><td class="muted nw">' + giftDatesCell(g) + '</td><td class="l small nw">' + esc(g.team) + '<br><span class="muted">' + esc(g.agent) + '</span></td><td class="l gl-reason">' + esc(g.reason) + '</td><td class="n">' + fmt(g.need) + giftMismatchChip(g) + '</td><td class="n"><b>' + mny(g.unrec) + "</b></td><td>" + giftLegalCell(g) + "</td>" + memoTd("gift", g.id, g.name_mask) + giftPayTd(g) + "</tr>").join("") + "</tbody></table></div>" + giftMoreBtn(list) :
       '<div class="empty">' + (S.giftQ.trim() ? "'" + esc(S.giftQ.trim()) + "'에 맞는 고객이 없어요.<br><span class=\"muted small\">이름은 가려서 저장해서 보이는 글자(예: 성과 끝 글자)나 전체 이름, 연락처 앞 번호, 가입서비스번호로 찾을 수 있어요.</span>" : "조건에 맞는 건이 없어요.") + "</div>") + "</section>";
 }
 
@@ -6496,6 +6502,10 @@ async function ntsErr(error){
 { const _ml3 = makeLiveAPI; makeLiveAPI = function(){ const a = _ml3.apply(this, arguments);
     a.ntsStatus = async nums => { const { data, error } = await S.sb.functions.invoke(CONFIG.NTS_FUNCTION || "nts-status", { body: { b_no: nums } }); if (error) throw new Error(await ntsErr(error)); if (!data || !Array.isArray(data.items)) throw new Error("국세청 결과를 읽지 못했어요."); return data; };
     return a; }; }
+
+/* ---------- v105: 환수 대상 목록 표기 정리 ---------- */
+const giftMismatchChip = g => g.status === "환수중" && giftRule(g).state === "diff" ? giftRuleChip(g) : "";
+const giftDatesCell = g => { const o = g.open_date, c = g.occur_date; if (!o && !c) return '<span class="muted">-</span>'; return (o ? esc(shortMD(o)) : "-") + " → " + (c ? esc(shortMD(c)) : "-") + (o && c ? ' <span class="' + (giftDays(g) > 365 ? "red" : "") + '">(' + giftDays(g) + "일)</span>" : ""); };
 
 boot();
 
