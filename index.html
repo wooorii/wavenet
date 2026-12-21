@@ -1402,7 +1402,7 @@ function makeDemoAPI(){
     async giftDeleteProof(pid){ if (S.role !== "admin") throw new Error("증빙 삭제는 관리자만 할 수 있어요."); gifts.forEach(g => { const i = (g.proofs || []).findIndex(x => x.id === pid); if (i >= 0) g.proofs.splice(i, 1); }); },
     async giftProofData(pid){ for (const g of gifts){ const p = (g.proofs || []).find(x => x.id === pid); if (p) return p.data; } return ""; },
     async giftAddContact(id, c){ if (!can.action()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.contacts.unshift(Object.assign({ by: S.user.email, dept: (S.member && S.member.dept) || "" }, c)); },
-    async giftAddPay(id, p){ if (!can.action()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.pays.unshift(Object.assign({ by: S.user.email, dept: (S.member && S.member.dept) || "" }, p)); if (g.manual){ const paid = g.pays.reduce((t, x) => t + Number(x.amount), 0); g.unrec = Math.max(0, g.need - paid); if (g.unrec === 0 && g.status === "환수중"){ g.status = "환수완료"; g.tag = ""; g.done_at = todayISO(); } } else { const amt = Number(p.amount); g.unrec = Math.max(0, Number(g.unrec) - amt); g.app_adj = (g.app_adj || 0) + amt; if (g.unrec === 0 && g.status === "환수중"){ g.status = "환수완료"; g.tag = ""; g.done_at = todayISO(); } } },
+    async giftAddPay(id, p){ if (!can.action()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.pays.unshift(Object.assign({ by: S.user.email, dept: (S.member && S.member.dept) || "" }, p)); if (g.manual){ const paid = g.pays.reduce((t, x) => t + Number(x.amount), 0); g.unrec = Math.max(0, g.need - paid); if (g.unrec === 0 && g.status === "환수중"){ g.status = "환수완료"; g.tag = ""; g.done_at = todayISO(); } } else { const amt = Number(p.amount); g.unrec = Math.max(0, Number(g.unrec) - amt); g.app_adj = (g.app_adj || 0) + amt; if (g.unrec === 0 && g.status === "환수중"){ g.status = "환수완료"; g.tag = ""; g.done_at = todayISO(); } } if (g.unrec > 0 && g.status === "환수중" && !g.tag) g.tag = "분할납부중"; },
     async giftDeletePay(id, ref){
       if (S.role !== "admin") throw new Error("입금 기록 삭제는 관리자만 할 수 있어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요.");
       const k = g.pays.findIndex((p, i) => i === ref.i && p.date === ref.date && Number(p.amount) === Number(ref.amount) && p.payer === ref.payer); if (k < 0) throw new Error("입금 기록을 찾을 수 없어요. 화면을 새로고침해 주세요.");
@@ -3679,6 +3679,7 @@ function giftParse(rows){
     if (it.pays.some(p => p.nodate)) it.warns.push("입금일이 없는 입금내역이 있어 발생일로 넣었어요");
     const nm = nk(rawName), miss = it.pays.filter(p => { const t = nk(p.payer); return nm && t && !(nm.includes(t) || t.includes(nm)); }).length;
     if (miss) it.warns.push("통장 표시내용이 고객명과 다른 입금 " + miss + "건");
+    if (f.status === "환수중" && !f.tag && it.pays.length && Number(f.unrec) > 0){ f.tag = "분할납부중"; it.autoTag = true; }
     it.fields = f; it.legal = { n1: cell(r, "n1") || "선택안함", n2: cell(r, "n2") || "선택안함", col: cell(r, "col") || "선택안함", crim: cell(r, "crim") || "선택안함" };
     const ex = byId.get(it.id);
     if (!ex){ const man = manuals.find(g => g.svc_no === f.svc_no && g.open_date === f.open_date); if (man){ it.kind = "link"; it.linkId = man.id; it.changes = giftDiff(man, f); } else it.kind = "new"; }
@@ -3707,7 +3708,7 @@ function giftRule(g){
 }
 const giftOpen = () => S.gifts.filter(g => g.status === "환수중");
 const giftStageNow = g => { let k = -1; GIFT_STAGES.forEach((s, i) => { if (g.legal[s[0]] && g.legal[s[0]] !== "선택안함") k = i; }); return k; };
-const giftPaid = g => (g.pays || []).reduce((t, p) => t + Number(p.amount), 0);
+const giftPaid = g => giftPaysMerged(g).reduce((t, m) => t + Number(m.p.amount), 0);
 const giftWm = g => FEAT.webmiss && g.web_missing ? '<span class="badge b-amber wm" title="어드민 웹에는 없고 이 앱에만 있는 환수예요">웹 미존재</span>' : "";
 function giftStatusBadge(s, g){ return '<span class="badge ' + (s === "환수중" ? "b-red" : s === "환수완료" ? "b-green" : s === "환수포기" ? "b-amber" : "b-gray") + '">' + esc(s) + "</span>" + (g && g.tag ? ' <span class="badge b-sky">' + esc(g.tag) + "</span>" : ""); }
 function giftStageChip(g){ const k = giftStageNow(g); return k < 0 ? '<span class="muted small">-</span>' : '<span class="badge b-sky">' + GIFT_STAGES[k][1] + " " + esc(g.legal[GIFT_STAGES[k][0]]) + "</span>"; }
@@ -4464,7 +4465,7 @@ makeLiveAPI = function(){
   };
   const settleManual = async (g, pays, patch) => {
     const paid = pays.reduce((t, x) => t + Number(x.amount), 0), need = patch && patch.need != null ? patch.need : g.need, unrec = Math.max(0, need - paid), status = (g.status === "환수비대상" || g.status === "환수포기") ? g.status : (unrec === 0 ? "환수완료" : "환수중");
-    ok(await tbl("gifts").update(Object.assign({}, patch || {}, { unrec, status, done_at: status === "환수중" ? null : (g.done_at || todayISO()) }, (S.caps && S.caps.gifttag && status !== "환수중") ? { tag: "" } : {})).eq("id", g.id).select());
+    ok(await tbl("gifts").update(Object.assign({}, patch || {}, { unrec, status, done_at: status === "환수중" ? null : (g.done_at || todayISO()) }, (S.caps && S.caps.gifttag && status !== "환수중") ? { tag: "" } : {}, (S.caps && S.caps.gifttag && status === "환수중" && unrec > 0 && unrec < need && !g.tag) ? { tag: "분할납부중" } : {})).eq("id", g.id).select());
   };
   base.giftEdit = async function(id, f){ const g = S.gifts.find(x => x.id === id); if (!g || !g.manual) throw new Error("직접 입력한 건만 수정할 수 있어요."); await settleManual(g, g.pays, { svc_no: f.svc_no, open_date: f.open_date, occur_date: f.occur_date, reason: f.reason, team: f.team, agent: f.agent, total: f.total, adjust: f.adjust, need: f.need }); };
   base.giftDelete = async function(id){ const g = S.gifts.find(x => x.id === id); if (!g || !g.manual) throw new Error("직접 입력한 건만 삭제할 수 있어요."); const r = await tbl("gifts").delete().eq("id", id).select(); if (r.error) throw new Error(r.error.message); if (!r.data || !r.data.length) throw new Error("삭제되지 않았습니다. 권한을 확인하세요."); };
@@ -4481,7 +4482,7 @@ makeLiveAPI = function(){
   base.giftAddPay = async function(id, p){
     ok(await tbl("gift_pays").insert({ gift_id: id, date: p.date, amount: p.amount, payer: p.payer, corp: p.corp, dept: me() }));
     const g = S.gifts.find(x => x.id === id); if (g && g.manual) await settleManual(g, [{ amount: p.amount }].concat(g.pays || []), null);
-    else if (g){ const amt = Number(p.amount), unrec = Math.max(0, Number(g.unrec) - amt), patch = { unrec }; if (unrec === 0 && g.status === "환수중"){ patch.status = "환수완료"; patch.done_at = todayISO(); if (S.caps && S.caps.gifttag) patch.tag = ""; } if (S.caps && S.caps.giftadj) patch.app_adj = (g.app_adj || 0) + amt; ok(await tbl("gifts").update(patch).eq("id", id).select()); }
+    else if (g){ const amt = Number(p.amount), unrec = Math.max(0, Number(g.unrec) - amt), patch = { unrec }; if (unrec === 0 && g.status === "환수중"){ patch.status = "환수완료"; patch.done_at = todayISO(); if (S.caps && S.caps.gifttag) patch.tag = ""; } else if (unrec > 0 && g.status === "환수중" && !g.tag && S.caps && S.caps.gifttag) patch.tag = "분할납부중"; if (S.caps && S.caps.giftadj) patch.app_adj = (g.app_adj || 0) + amt; ok(await tbl("gifts").update(patch).eq("id", id).select()); }
   };
   base.giftDeletePay = async function(id, ref){
     if (S.role !== "admin") throw new Error("입금 기록 삭제는 관리자만 할 수 있어요.");
@@ -4925,7 +4926,7 @@ const PROOF_KINDS = ["안내 문자 캡처", "통화·메신저 캡처", "내용
 const sizeKB = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1000)) + "KB";
 function giftPaysView(){
   const q = (S.giftPq || "").trim().toLowerCase().replace(/\s/g, ""), corp = S.giftPcorp || "", all = [];
-  S.gifts.forEach(g => (g.pays || []).forEach(p => all.push({ g, p })));
+  S.gifts.forEach(g => giftPaysMerged(g).forEach(m => all.push({ g, p: m.p, file: m.file })));
   const list = all.filter(x => (!corp || x.p.corp === corp) && (!q || String(x.p.payer || "").toLowerCase().includes(q) || x.g.name_mask.replace(/○/g, "").toLowerCase().includes(q) || x.g.svc_no.toLowerCase().replace(/[\s-]/g, "").includes(q.replace(/-/g, "")))).sort((a, b) => a.p.date < b.p.date ? 1 : a.p.date > b.p.date ? -1 : 0);
   const corps = Array.from(new Set(all.map(x => x.p.corp))), sum = list.reduce((t, x) => t + Number(x.p.amount), 0);
   return '<div class="kpis" style="margin-bottom:14px"><div class="kpi card"><div class="l">입금 합계 (조건에 맞는 건)</div><div class="v">' + won(sum) + '</div></div><div class="kpi card"><div class="l">입금 기록</div><div class="v">' + list.length + '건</div></div><div class="kpi card"><div class="l">고객 수</div><div class="v">' + new Set(list.map(x => x.g.id)).size + "명</div></div></div>" +
@@ -4934,7 +4935,7 @@ function giftPaysView(){
     '<div id="giftpbody">' + giftPaysTable(list) + "</div></section>";
 }
 function giftPaysTable(list){
-  return list.length ? '<div class="tw"><table style="min-width:900px"><thead><tr><th class="l">입금일</th><th class="l">고객</th><th class="l">가입서비스번호</th><th class="l">입금자</th><th class="l">입금받은 법인</th><th class="n">금액</th><th class="n">미환수</th><th class="l">기록</th></tr></thead><tbody>' + list.map(x => '<tr class="click" data-act="giftopen" data-id="' + esc(x.g.id) + '"><td class="l muted">' + esc(x.p.date) + '</td><td class="l"><b>' + esc(x.g.name_mask) + '</b></td><td class="l">' + esc(x.g.svc_no) + '</td><td class="l">' + esc(x.p.payer) + '</td><td class="l">' + esc(x.p.corp) + '</td><td class="n"><b>' + fmt(x.p.amount) + '</b></td><td class="n">' + mny(x.g.unrec) + '</td><td class="l small muted">' + esc(x.p.dept || "") + " " + esc(uid(x.p.by || "")) + "</td></tr>").join("") + "</tbody></table></div>" : '<div class="empty">조건에 맞는 입금 기록이 없어요.</div>';
+  return list.length ? '<div class="tw"><table style="min-width:900px"><thead><tr><th class="l">입금일</th><th class="l">고객</th><th class="l">가입서비스번호</th><th class="l">입금자</th><th class="l">입금받은 법인</th><th class="n">금액</th><th class="n">미환수</th><th class="l">기록</th></tr></thead><tbody>' + list.map(x => '<tr class="click" data-act="giftopen" data-id="' + esc(x.g.id) + '"><td class="l muted">' + esc(x.p.date) + '</td><td class="l"><b>' + esc(x.g.name_mask) + '</b></td><td class="l">' + esc(x.g.svc_no) + '</td><td class="l">' + esc(x.p.payer) + '</td><td class="l">' + esc(x.p.corp) + (x.file ? ' <span class="badge b-green" title="어드민 파일에도 반영돼 하나로 합쳐 보여요">어드민 반영</span>' : "") + '</td><td class="n"><b>' + fmt(x.p.amount) + '</b></td><td class="n">' + mny(x.g.unrec) + '</td><td class="l small muted">' + esc(x.p.dept || "") + " " + esc(uid(x.p.by || "")) + "</td></tr>").join("") + "</tbody></table></div>" : '<div class="empty">조건에 맞는 입금 기록이 없어요.</div>';
 }
 function giftProofsView(){
   const all = []; S.gifts.forEach(g => (g.proofs || []).forEach(p => all.push({ g, p })));
@@ -6397,19 +6398,36 @@ async function giftPaySubmit(g, date, amt, payer, corp){
   return true;
 }
 function giftQpHtml(g){
-  const n = (g.pays || []).length, sum = (g.pays || []).reduce((t, p) => t + Number(p.amount), 0);
+  const mg = giftPaysMerged(g), n = mg.length, sum = mg.reduce((t, m) => t + Number(m.p.amount), 0);
   return '<h3>입금 입력 · ' + esc(g.name_mask) + '</h3><div class="muted small" style="margin:0 0 10px">' + esc(g.svc_no) + " · " + esc(g.team) + " " + esc(giftAgentName(g)) + '</div><div class="row" style="gap:18px;margin:0 0 10px"><span>환수 필요 <b>' + won(g.need) + '</b></span><span>미환수 <b class="red">' + won(g.unrec) + "</b></span>" + (n ? '<span class="muted small">지금까지 입금 ' + n + "건 · " + won(sum) + "</span>" : "") + '</div>' + giftPayHistHtml(g, 3) + '<div class="grid-f" style="margin-top:12px"><div><label class="f" for="qpdate">입금일</label><input type="date" id="qpdate" value="' + todayISO() + '"></div><div><label class="f" for="qpamt">입금받은 금액(원)</label><input type="number" id="qpamt" min="1" inputmode="numeric" placeholder="분할 입금이면 이번에 받은 금액"></div><div><label class="f" for="qppayer">입금자명</label><input type="text" id="qppayer" maxlength="40"></div>' + giftPayCorpHtml("qpcorp") + '</div><div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn-line btn-small" data-act="giftpayall" data-t="qp">남은 금액 전부</button><span><button class="btn-line" data-act="modalcancel">취소</button> <button class="btn-main" style="height:44px" data-act="giftqpok">입금 기록 추가</button></span></div>';
 }
 
 /* ---------- v101: 입금 이력을 표로 · 합계 요약 ---------- */
 function giftPayHistHtml(g, limit){
-  const all = g.pays || [], list = limit ? all.slice(0, limit) : all, sum = all.reduce((t, p) => t + Number(p.amount), 0);
+  const all = giftPaysMerged(g), list = limit ? all.slice(0, limit) : all, sum = all.reduce((t, m) => t + Number(m.p.amount), 0), merged = all.filter(m => m.file).length;
   if (!all.length) return '<p class="muted small" style="margin:10px 0 0">아직 입금 기록이 없어요.</p>';
   const corpTag = c => c === GIFT_FILE_CORP ? '<span class="badge b-gray">' + esc(c) + "</span>" : '<span class="badge b-sky">' + esc(c) + "</span>";
   return '<div class="pay-sum"><span><b>입금 ' + all.length + "건</b> · 합계 <b>" + won(sum) + '</b></span><span class="muted">미환수 <b class="' + (Number(g.unrec) > 0 ? "red" : "") + '">' + won(g.unrec) + "</b></span></div>" +
     '<div class="tw"><table class="pay-tbl"><thead><tr><th class="l">입금일</th><th class="n">금액</th><th class="l">입금자</th><th class="l">입금받은 법인</th>' + (limit ? "" : '<th class="l">기록</th>') + (!limit && S.role === "admin" ? "<th></th>" : "") + "</tr></thead><tbody>" +
-    list.map((p, pi) => '<tr><td class="l"><b>' + esc(p.date) + '</b></td><td class="n amt">' + won(p.amount) + '</td><td class="l">' + esc(p.payer) + '</td><td class="l">' + corpTag(p.corp) + "</td>" + (limit ? "" : '<td class="l muted small">' + esc(p.dept || "") + " " + esc(uid(p.by)) + "</td>") + (!limit && S.role === "admin" ? '<td><button class="lnk danger" data-act="giftpaydel" data-pi="' + all.indexOf(p) + '" aria-label="' + esc(p.date + " " + won(p.amount) + " 입금 기록 삭제") + '">삭제</button></td>' : "") + "</tr>").join("") + "</tbody></table></div>" + (limit && all.length > limit ? '<div class="muted small" style="margin-top:4px">최근 ' + limit + "건만 보여요. 전체는 고객 상세에서 볼 수 있어요.</div>" : "");
+    list.map(m => { const p = m.p; return '<tr><td class="l"><b>' + esc(p.date) + '</b></td><td class="n amt">' + won(p.amount) + '</td><td class="l">' + esc(p.payer) + '</td><td class="l">' + corpTag(p.corp) + (m.file ? ' <span class="badge b-green" title="앱에서 입력한 입금이 어드민 파일에도 반영되어 하나로 합쳐 보여요">어드민 반영' + (m.file.date !== p.date ? " " + esc(shortMD(m.file.date)) : "") + "</span>" : "") + "</td>" + (limit ? "" : '<td class="l muted small">' + esc(p.dept || "") + " " + esc(uid(p.by)) + "</td>") + (!limit && S.role === "admin" ? '<td><button class="lnk danger" data-act="giftpaydel" data-pi="' + m.idx + '" aria-label="' + esc(p.date + " " + won(p.amount) + " 입금 기록 삭제") + '">삭제</button></td>' : "") + "</tr>"; }).join("") + "</tbody></table></div>" + (merged ? '<div class="muted small" style="margin-top:4px">앱에서 입력한 입금 ' + merged + "건이 어드민 파일에도 반영되어 한 줄로 합쳐 보여요.</div>" : "") + (limit && all.length > limit ? '<div class="muted small" style="margin-top:4px">최근 ' + limit + "건만 보여요. 전체는 고객 상세에서 볼 수 있어요.</div>" : "");
 }
+
+/* =====================================================================
+   v102: 분할납부중 자동 표시 · 앱에서 입력한 입금과 어드민 파일 입금을 같은 입금으로 합쳐 보기
+   - 같은 금액이고 날짜가 5일 이내이면 같은 입금으로 봐요 (앱에서 입력한 줄 하나로 보여 주고 '어드민 반영' 표시)
+   - 미환수 금액은 원래 파일 값으로 맞추기 때문에 합쳐 보는 것은 화면 표시와 합계에만 영향이 있어요
+   ===================================================================== */
+function giftPaysMerged(g){
+  const pays = g.pays || [], fileIdx = [], appIdx = [];
+  pays.forEach((p, i) => { (p.corp === GIFT_FILE_CORP ? fileIdx : appIdx).push(i); });
+  const used = new Set(), match = new Map(), dd = (a, b) => Math.abs(daysBetween(String(a).slice(0, 10), String(b).slice(0, 10)));
+  fileIdx.forEach(fi => { const f = pays[fi], ai = appIdx.find(i => !used.has(i) && Number(pays[i].amount) === Number(f.amount) && dd(pays[i].date, f.date) <= 5); if (ai !== undefined){ used.add(ai); match.set(fi, ai); } });
+  const absorbed = new Set(match.keys()), out = [];
+  pays.forEach((p, i) => { if (absorbed.has(i)) return; const fileP = [...match.entries()].find(([, ai]) => ai === i); out.push({ p, idx: i, file: fileP ? pays[fileP[0]] : null }); });
+  return out;
+}
+
+{ const _gis = giftImportSummary; giftImportSummary = st => { const n = st.items.filter(i => i.autoTag).length; return _gis(st) + (n ? '<div class="muted small" style="margin-top:4px">입금이 있고 아직 미환수가 남은 환수중 고객 <b>' + n + "명</b>은 '분할납부중'으로 자동 표시했어요.</div>" : ""); }; }
 
 boot();
 
