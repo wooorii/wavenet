@@ -833,7 +833,8 @@ const CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_lbbuN5JajDsMeBMgUMiXJw_XdGB-ZsN",   // Supabase > Project Settings > API 의 Publishable key (anon key)
   NW_FUNCTION: "dynamic-worker",   // 네이버웍스 로그인 도우미(Supabase Edge Function)의 주소 이름 — Supabase 함수 주소가 .../functions/v1/이름 일 때 그 이름
   PII_ACTIVE: true,   // true: 환수중(분할납부중 포함) 고객은 이름·연락처를 가림 없이 보관·표시하고, 환수완료·비대상·포기가 되면 가림 규칙을 적용
-  COMPANY_NAME: "웨이브넷",   // 전자계약 안내문의 {회사명}에 들어가요
+  COMPANY_NAME: "웨이브넷", NTS_FUNCTION: "nts-status", // 국세청 사업자 상태조회 서버 함수(Edge Function) 이름
+      // 전자계약 안내문의 {회사명}에 들어가요
   NAME_MASK: "middle",     // 고객명 가리는 방식: "middle" → 김○미 / "first" → 김○○
   VAT: 0.10,
   CHAIN: true,   // true 이면 '이월 방식': 이전 정산서에 남은 환수금은 다음 정산서로 넘어가 그 정산서의 일반 정산금에서 먼저 차감됨 (정산서를 따로따로 보지 않음)
@@ -2999,6 +3000,28 @@ async function v17Act(a, el){
     }
     case "giftpayall": {
       const q = d.t === "qp", g = S.gifts.find(x => x.id === (q ? S.qpId : S.giftId)), el2 = $(q ? "#qpamt" : "#gpamt"); if (g && el2) el2.value = String(Math.max(0, Number(g.unrec))); return true;
+    }
+    case "ntscheck": {
+      if (!vaultOpen()){ toast("먼저 비밀번호로 열어 주세요.", true); return true; }
+      const p = d.p, r0 = DEMO_VAULT[p], num = ntsDigits(r0 && r0.biz_no); if (num.length !== 10){ toast("사업자등록번호를 먼저 입력하세요.", true); return true; }
+      vaultTouch(); el.disabled = true;
+      try { const res = await API.ntsStatus([num]), it = ntsPick(res, num); ntsStore(p, it, res, num); vaultLog("국세청 상태 확인", p + " · " + ntsLabel(it.state)); toast(p + ": " + ntsLabel(it.state) + (it.tax_type ? " · " + it.tax_type : "") + (it.end_dt ? " · 폐업일 " + ntsDate(it.end_dt) : "")); } catch (e) { toast(e.message, true); } finally { el.disabled = false; }
+      renderTab(); return true;
+    }
+    case "ntscheckall": {
+      if (!vaultOpen()){ toast("먼저 비밀번호로 열어 주세요.", true); return true; }
+      const rows = vaultPartners().map(x => ({ p: x.name, num: ntsDigits((DEMO_VAULT[x.name] || {}).biz_no) })).filter(x => x.num.length === 10);
+      if (!rows.length){ toast("사업자등록번호가 입력된 업체가 없어요.", true); return true; }
+      if (!confirm("사업자번호가 있는 " + rows.length + "곳의 휴·폐업 상태를 국세청에서 확인할까요?\n(사업자번호만 보내요)")) return true;
+      vaultTouch(); el.disabled = true; const cnt = { active: 0, suspended: 0, closed: 0, unregistered: 0, unknown: 0 }; let n = 0, fail = "";
+      try { const nums = Array.from(new Set(rows.map(x => x.num))); for (let i = 0; i < nums.length; i += 50){ const res = await API.ntsStatus(nums.slice(i, i + 50)), map = {}; (res.items || []).forEach(x => { map[ntsDigits(x.b_no)] = x; }); rows.filter(x => nums.slice(i, i + 50).includes(x.num)).forEach(x => { const it = map[x.num]; if (!it) return; ntsStore(x.p, it, res, x.num); cnt[it.state] = (cnt[it.state] || 0) + 1; n++; }); } } catch (e) { fail = e.message; } finally { el.disabled = false; }
+      if (n) vaultLog("국세청 상태 일괄 확인", n + "곳 · 폐업 " + cnt.closed + " · 휴업 " + cnt.suspended + " · 미등록 " + cnt.unregistered);
+      renderTab(); toast((fail ? (n ? "일부만 확인했어요(" + n + "곳): " : "") + fail : n + "곳 확인: 정상 " + cnt.active + " · 휴업 " + cnt.suspended + " · 폐업 " + cnt.closed + " · 미등록 " + cnt.unregistered), !!fail); return true;
+    }
+    case "ntsocr": {
+      const b = ntsDigits(d.b), out = $("#ntsocr-res"); if (b.length !== 10){ toast("사업자등록번호를 읽지 못했어요.", true); return true; }
+      el.disabled = true; try { const res = await API.ntsStatus([b]), it = ntsPick(res, b); if (out) out.innerHTML = '<span class="badge ' + (NTS_LABEL[it.state] || NTS_LABEL.unknown)[1] + '">' + esc(ntsLabel(it.state)) + "</span>" + (it.tax_type ? " " + esc(it.tax_type) : "") + (it.end_dt ? ' <span class="red">폐업일 ' + esc(ntsDate(it.end_dt)) + "</span>" : ""); } catch (e) { toast(e.message, true); } finally { el.disabled = false; }
+      return true;
     }
     case "vaultbulkhelp": openModal('<h3 style="margin:0 0 8px">서류 폴더 만드는 방법</h3><div class="muted small" style="margin-bottom:8px">폴더를 올리면 <b>폴더 이름으로 업체</b>를, <b>파일 이름으로 서류 종류</b>를 알아서 나눠요. 올리기 전에 미리보기에서 바꿀 수 있어요.</div><pre class="vault-tree">서류모음/                  ← 이 폴더를 올려요\n├─ 가나다통신/             ← 업체 이름 (앱의 업체 이름과 같게)\n│   ├─ 사업자등록증.pdf    ← 사업자 · 등록증\n│   ├─ 신분증.jpg          ← 신분증 · 주민 · 운전면허 · 여권\n│   ├─ 통장사본.png        ← 통장 · 계좌\n│   └─ 계약서.pdf          ← 그 밖의 파일은 기타 서류\n└─ 라마바상사/\n    └─ 사업자등록증.png</pre><div class="muted small"><b>필수 서류</b> — 세금계산서 업체(정발행·역발행): 사업자등록증 · 신분증 · 통장 사본 3종 / 원천세 업체: 신분증 · 통장 사본 2종<br>· 이미지(png·jpg·gif·webp)와 PDF만 올라가요 (파일당 12MB 이하)<br>· 같은 종류가 이미 있으면 새 파일로 <b>교체</b>돼요<br>· 한 업체만 올릴 때는 그 업체를 열어 <b>[폴더 올리기]</b>를 누르면 폴더 이름과 상관없이 그 업체로 들어가요<br>· 신분증은 <b>주민등록번호 뒷자리를 가린 사본</b>으로 올려 주세요</div><div style="margin-top:12px"><button class="btn-main" data-act="vaultdocclose">닫기</button></div>'); return true;
     case "vaultbulkset": vaultBulkSet(Number(d.bi), d.f, d.v); return true;
@@ -5684,7 +5707,7 @@ function contractView(){
     (need.length ? '<div class="notice" style="margin-bottom:12px"><b>서명이 끝나지 않았는데 받을 돈이 남아 있는 업체 ' + need.length + "곳</b>이 있어요. 전자계약 서명이 끝나야 정산을 진행할 수 있어요. 표에서 <b>서명 필요</b> 표시를 확인하세요.</div>" : "") +
     '<div class="vault-grid"><aside class="vault-cats"><div class="sec" style="margin:0 0 8px">세무유형</div>' + cats + '</aside><section class="card panel"><div class="panel-h"><div class="chips">' + chip("", "전체", inCat.length) + CONTRACT_STATES.map(s => chip(s, s, inCat.filter(p => rec(p.name).status === s).length)).join("") + '</div><label class="search" style="max-width:240px"><input type="search" id="vaultq" placeholder="업체 이름 검색" aria-label="업체 검색" value="' + esc(V.q || "") + '"></label></div>' +
     '<div class="tw"><table style="min-width:1040px"><thead><tr><th class="l">업체</th><th>전자계약</th><th class="l">발송일</th><th class="l">서명일</th><th class="l">경과</th><th class="l">계약 종류</th><th class="n">지금 받을 돈</th><th>정산</th></tr></thead><tbody>' +
-    (list.length ? list.map(p => { const r = rec(p.name), d = contractDays(r), due = partnerDue(p.name); return '<tr class="click' + (V.csel === p.name ? " lgsel" : "") + '" data-act="vaultcopen" data-p="' + esc(p.name) + '"><td class="l"><b>' + esc(p.name) + '</b></td><td><span class="badge ' + CONTRACT_BADGE[r.status] + '">' + r.status + '</span></td><td class="l">' + esc(r.sent_at || "-") + '</td><td class="l">' + esc(r.signed_at || "-") + '</td><td class="l">' + (d ? '<span class="' + (d >= 30 ? "red" : "") + '">' + d + "일째 대기</span>" : "-") + '</td><td class="l small">' + esc(r.kind || "-") + '</td><td class="n">' + (due ? won(due) : "-") + "</td><td>" + (r.status === "서명 완료" ? '<span class="badge b-green">가능</span>' : '<span class="badge b-red">서명 필요</span>') + "</td></tr>"; }).join("") : '<tr><td colspan="8" class="empty">조건에 맞는 업체가 없어요.</td></tr>') + "</tbody></table></div></section></div>";
+    (list.length ? list.map(p => { const r = rec(p.name), d = contractDays(r), due = partnerDue(p.name); return '<tr class="click' + (V.csel === p.name ? " lgsel" : "") + '" data-act="vaultcopen" data-p="' + esc(p.name) + '"><td class="l"><b>' + esc(p.name) + '</b>' + ntsBadge(p.name) + '</td><td><span class="badge ' + CONTRACT_BADGE[r.status] + '">' + r.status + '</span></td><td class="l">' + esc(r.sent_at || "-") + '</td><td class="l">' + esc(r.signed_at || "-") + '</td><td class="l">' + (d ? '<span class="' + (d >= 30 ? "red" : "") + '">' + d + "일째 대기</span>" : "-") + '</td><td class="l small">' + esc(r.kind || "-") + '</td><td class="n">' + (due ? won(due) : "-") + "</td><td>" + (r.status === "서명 완료" ? '<span class="badge b-green">가능</span>' : '<span class="badge b-red">서명 필요</span>') + "</td></tr>"; }).join("") : '<tr><td colspan="8" class="empty">조건에 맞는 업체가 없어요.</td></tr>') + "</tbody></table></div></section></div>";
 }
 function renderContractPanel(el){
   const p = S.vault.csel, cl = document.body && document.body.classList, info = vaultPartners().find(x => x.name === p), r = contractRec(p), d = contractDays(r); if (cl) cl.add("lg-open"); el.className = "lg-panel open";
@@ -5710,7 +5733,7 @@ function vVault(){
   const q = String(V.q || "").trim().toLowerCase(), list = ps.filter(p => p.cat === V.cat && (!q || p.name.toLowerCase().includes(q)));
   const cats = VAULT_CATS.filter(c => c !== "미분류" || ps.some(p => p.cat === c)).map(c => { const n = ps.filter(p => p.cat === c), have = n.filter(p => vaultDocState(p.name).complete).length; return '<button class="vault-cat' + (V.cat === c ? " on" : "") + '" data-act="vaultcat" data-v="' + c + '"><b>' + c + '</b><span>' + n.length + '곳</span><small>서류 완비 ' + have + "</small></button>"; }).join("");
   return head + tabs + '<div class="vault-grid"><aside class="vault-cats">' + '<div class="sec" style="margin:0 0 8px">세무유형</div>' + cats + '</aside><section class="card panel"><div class="panel-h"><div class="muted small"><b>' + V.cat + "</b> · " + list.length + '곳</div>' + vaultBulkBtn() + '<label class="search" style="max-width:260px"><input type="search" id="vaultq" placeholder="업체 이름 검색" aria-label="업체 검색" value="' + esc(V.q || "") + '"></label></div>' + vaultDropZone("all") + '<div class="tw"><table style="min-width:1080px"><thead><tr><th class="l">업체</th><th class="l">대표자</th><th class="l">사업자등록번호</th><th class="l">이메일</th><th class="l">연락처</th><th class="l">서류</th><th>전자계약</th><th class="l">최종 수정</th></tr></thead><tbody>' +
-    (list.length ? list.map(p => { const r = DEMO_VAULT[p.name], c = contractRec(p.name); return '<tr class="click' + (V.sel === p.name ? " lgsel" : "") + '" data-act="vaultopen" data-p="' + esc(p.name) + '"><td class="l"><b>' + esc(p.name) + '</b></td><td class="l">' + (r && r.rep ? esc(vaultMask.rep(r.rep)) : '<span class="muted">-</span>') + '</td><td class="l">' + (r && r.biz_no ? esc(vaultMask.biz_no(r.biz_no)) : '<span class="muted">-</span>') + '</td><td class="l">' + (r && r.email ? esc(vaultMask.email(r.email)) : '<span class="muted">-</span>') + '</td><td class="l">' + (r && r.phone ? esc(vaultMask.phone(r.phone)) : '<span class="muted">-</span>') + '</td><td class="l">' + vaultDocBadges(r, p.cat) + '</td><td><span class="badge ' + CONTRACT_BADGE[c.status] + '">' + c.status + '</span></td><td class="l small muted">' + (r && r.updated_at ? esc(r.updated_at.slice(0, 10)) : "-") + "</td></tr>"; }).join("") : '<tr><td colspan="8" class="empty">이 세무유형에 해당하는 업체가 없어요.</td></tr>') + "</tbody></table></div></section></div>";
+    (list.length ? list.map(p => { const r = DEMO_VAULT[p.name], c = contractRec(p.name); return '<tr class="click' + (V.sel === p.name ? " lgsel" : "") + '" data-act="vaultopen" data-p="' + esc(p.name) + '"><td class="l"><b>' + esc(p.name) + '</b>' + ntsBadge(p.name) + '</td><td class="l">' + (r && r.rep ? esc(vaultMask.rep(r.rep)) : '<span class="muted">-</span>') + '</td><td class="l">' + (r && r.biz_no ? esc(vaultMask.biz_no(r.biz_no)) : '<span class="muted">-</span>') + '</td><td class="l">' + (r && r.email ? esc(vaultMask.email(r.email)) : '<span class="muted">-</span>') + '</td><td class="l">' + (r && r.phone ? esc(vaultMask.phone(r.phone)) : '<span class="muted">-</span>') + '</td><td class="l">' + vaultDocBadges(r, p.cat) + '</td><td><span class="badge ' + CONTRACT_BADGE[c.status] + '">' + c.status + '</span></td><td class="l small muted">' + (r && r.updated_at ? esc(r.updated_at.slice(0, 10)) : "-") + "</td></tr>"; }).join("") : '<tr><td colspan="8" class="empty">이 세무유형에 해당하는 업체가 없어요.</td></tr>') + "</tbody></table></div></section></div>";
 }
 function renderVaultPanel(el){
   const p = S.vault.sel, cl = document.body && document.body.classList, info = vaultPartners().find(x => x.name === p), r = vaultRec(p), V = S.vault; if (cl) cl.add("lg-open"); el.className = "lg-panel open";
@@ -6150,7 +6173,7 @@ function vrRender(){
     if (it.error) return h + '<div class="red small">' + esc(it.error) + "</div>";
     if (it.kind === "id"){ const x = it.idInfo; return h + '<div class="small">이름 <b>' + esc(x.name || "-") + "</b> · 생년월일 <b>" + esc(x.birth || "-") + "</b> · 성별 <b>" + esc(x.gender || (x.backMasked ? "뒷자리가 가려져 있어요" : "-")) + "</b></div>" + (it.match === true ? '<div class="small" style="margin-top:4px"><span class="badge b-green">이름이 대표자와 일치</span></div>' : it.match === false ? '<div class="small" style="margin-top:4px"><span class="badge b-red">이름이 대표자와 달라요</span></div>' : "") + (it.warn.length ? '<div class="red small" style="margin-top:4px">' + it.warn.map(esc).join("<br>") + "</div>" : "") + '<div class="muted small" style="margin-top:4px">신분증에서 읽은 값은 <b>저장하지 않아요.</b> 대표자와 이름이 맞는지만 확인하고 결과(일치·불일치)만 기록해요. 주민번호 뒷자리는 성별 숫자 하나 외에는 읽지 않아요.</div>'; }
     return h + (it.kind === "bank" ? vrBankBlock(it) : "") + '<table class="vl-tbl" style="min-width:560px"><colgroup><col style="width:9%"><col style="width:22%"><col style="width:45%"><col style="width:24%"></colgroup><thead><tr><th class="c">적용</th><th class="l">항목</th><th class="l">읽은 값 (고칠 수 있어요)</th><th class="l">지금 값</th></tr></thead><tbody>' + it.fields.map(f => { const key = it.kind + ":" + f.k, cur = rec[f.k]; return '<tr><td class="c"><input type="checkbox" data-vrck="1" data-k="' + key + '" ' + (st.sel.has(key) ? "checked" : "") + ' aria-label="' + f.label + ' 적용"></td><td class="l">' + f.label + '</td><td class="l"><input type="text" id="vr-' + key.replace(":", "-") + '" value="' + esc(st.vals[key] || "") + '" style="width:100%"></td><td class="l small">' + (cur ? esc(vaultMask[f.k] ? vaultMask[f.k](cur) : cur) : '<span class="muted">-</span>') + "</td></tr>"; }).join("") + "</tbody></table>" +
-      (it.warn.length ? '<div class="red small" style="margin-top:4px">' + it.warn.map(esc).join("<br>") + "</div>" : "") + (it.kind === "biz" && it.parsed && it.parsed.biz_no ? '<div class="small" style="margin-top:6px">번호 형식 검증: ' + (it.parsed.biz_ok ? '<span class="badge b-green">끝자리 검증 통과</span>' : '<span class="badge b-red">끝자리 검증 불일치</span>') + ' <button class="btn-line btn-small" disabled>국세청 상태조회</button> <span class="muted small">샘플에서는 연결하지 않아요. 서버에서는 사업자번호만 보내서 휴·폐업과 과세유형을 확인해요.</span></div>' : ""); }).join("");
+      (it.warn.length ? '<div class="red small" style="margin-top:4px">' + it.warn.map(esc).join("<br>") + "</div>" : "") + (it.kind === "biz" && it.parsed && it.parsed.biz_no ? '<div class="small" style="margin-top:6px">번호 형식 검증: ' + (it.parsed.biz_ok ? '<span class="badge b-green">끝자리 검증 통과</span>' : '<span class="badge b-red">끝자리 검증 불일치</span>') + ' <button class="btn-line btn-small" data-act="ntsocr" data-b="' + esc(ntsDigits(it.parsed.biz_no)) + '">국세청 상태조회</button> <span class="small" id="ntsocr-res"></span> <span class="muted small">사업자번호만 보내서 휴·폐업과 과세유형을 확인해요.</span></div>' : ""); }).join("");
   openModal('<div class="vl-wide-mark"></div><h3 style="margin:0 0 4px">' + esc(st.p) + ' · 서류 읽기 결과</h3><div class="muted small">이 이미지는 <b>브라우저 안에서만</b> 읽었어요. 이미지와 읽은 글자는 서버나 외부로 보내지 않았고, 아래에서 <b>확인하고 체크한 값만</b> 저장돼요.</div>' + body + '<div class="row vl-foot" style="gap:8px"><button class="btn-main" data-act="vrapply">선택한 값 적용</button><button class="btn-line" data-act="vrclose">닫기</button></div>');
 }
 function vrApply(){
@@ -6199,7 +6222,7 @@ function vaultAcctCell(p){
    - 화면은 지금처럼 메모리 데이터(DEMO_*)를 쓰고, 바뀐 것만 서버에 자동으로 맞춰요 (표 · 서류 파일 · 기록)
    - 개인정보(업체 정보 · 서류)는 '내 로그인 비밀번호로 방금 열었을 때'만 서버가 내줘요 (vault_unlock)
    ===================================================================== */
-const VS = { allowed: false, baseLoaded: false, loading: false, secureLoaded: false, chain: Promise.resolve(), timer: null, lastErr: "", fail: false, locking: false, snap: { partners: {}, contracts: {}, info: {}, docs: {}, settings: "", grants: "" } };
+const VS = { allowed: false, baseLoaded: false, loading: false, secureLoaded: false, chain: Promise.resolve(), timer: null, lastErr: "", fail: false, locking: false, snap: { partners: {}, contracts: {}, info: {}, docs: {}, settings: "", grants: "", nts: {} } };
 const vaultOnline = () => S.mode !== "demo" && !!(S.caps && S.caps.vault) && VS.allowed;
 const vaultFailMsg = n => VS.lastErr ? VS.lastErr + " (" + n + "/3)" : "비밀번호가 맞지 않아요. (" + n + "/3)";
 const VB64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -6223,10 +6246,11 @@ async function vaultLoadBase(){
   const [pr, cr, sr, gr, lr] = await Promise.all(q); for (const x of [pr, cr, sr, gr, lr]) if (x.error) { VS.baseLoaded = false; throw new Error(x.error.message); }
   DEMO_REG.clear(); (pr.data || []).forEach(x => { if (x.src) DEMO_REG.set(x.name, { src: x.src, group: x.grp || "", batch: x.batch || "" }); if (x.cat) vaultRec(x.name, true).cat = x.cat; });
   Object.keys(DEMO_CONTRACT).forEach(k => delete DEMO_CONTRACT[k]); (cr.data || []).forEach(x => { DEMO_CONTRACT[x.partner] = { status: x.status, sent_at: x.sent_at || "", signed_at: x.signed_at || "", kind: x.kind || "", doc_url: x.doc_url || "", memo: x.memo || "", updated_at: x.updated_at || "", updated_by: x.updated_by || "" }; });
+  Object.keys(DEMO_NTS).forEach(k => delete DEMO_NTS[k]); (sr.data || []).forEach(x => { if (String(x.key).startsWith("nts:") && x.value && typeof x.value === "object") DEMO_NTS[String(x.key).slice(4)] = x.value; });
   (sr.data || []).forEach(x => { if (x.key === "special" && x.value && Array.isArray(x.value.list)){ DEMO_SPECIAL.clear(); x.value.list.forEach(v => DEMO_SPECIAL.add(v)); } if (x.key === "tpl" && x.value) Object.assign(DEMO_TPL, x.value); });
   DEMO_VGRANT.clear(); (gr.data || []).forEach(x => { if (S.role === "admin" || x.email === String(S.user.email).toLowerCase()) DEMO_VGRANT.add(x.email); });
   DEMO_VLOG.length = 0; (lr.data || []).forEach(x => DEMO_VLOG.push({ at: x.at, by: x.by_email, action: x.action, target: x.target, _s: true }));
-  VS.snap.partners = vaultPartnerRows(); VS.snap.contracts = vaultContractRows(); VS.snap.settings = vaultSettingsStr(); VS.snap.grants = vaultGrantStr();
+  VS.snap.partners = vaultPartnerRows(); VS.snap.contracts = vaultContractRows(); VS.snap.settings = vaultSettingsStr(); VS.snap.grants = vaultGrantStr(); VS.snap.nts = vaultNtsRows();
 }
 async function vaultLoadSecure(){
   const [ir, dr] = await Promise.all([S.sb.from("vault_info").select("*"), S.sb.from("vault_docs").select("*")]); for (const x of [ir, dr]) if (x.error) throw new Error(x.error.message);
@@ -6265,6 +6289,7 @@ async function vaultPushOnce(){
         x.d.id = ins.data[0].id; x.d.path = path; x.d.mime = mime; VS.snap.docs[x.d.id] = vaultDocSnap()[x.d.id];
       }
     }
+    const nr = vaultNtsRows(), nch = Object.keys(nr).filter(k => JSON.stringify(nr[k]) !== JSON.stringify(VS.snap.nts[k])); if (nch.length){ await vaultUpsert("vault_settings", nch.map(k => ({ key: k, value: nr[k] })), "key"); } VS.snap.nts = nr;
     const st = vaultSettingsStr(); if (st !== VS.snap.settings){ await vaultUpsert("vault_settings", [{ key: "special", value: { list: [...DEMO_SPECIAL] } }, { key: "tpl", value: DEMO_TPL }], "key"); VS.snap.settings = st; }
     if (S.role === "admin"){ const gs = vaultGrantStr(); if (gs !== VS.snap.grants){ const now = new Set(JSON.parse(gs)), was = new Set(JSON.parse(VS.snap.grants || "[]")); for (const e of [...now].filter(x => !was.has(x))){ const { error } = await S.sb.from("vault_access").insert({ email: e }); if (error && error.code !== "23505") throw new Error(error.message); } for (const e of [...was].filter(x => !now.has(x))){ const { error } = await S.sb.from("vault_access").delete().eq("email", e); if (error) throw new Error(error.message); } VS.snap.grants = gs; } }
     const fresh = DEMO_VLOG.filter(x => !x._s).reverse(); if (fresh.length){ const { error } = await S.sb.from("vault_log").insert(fresh.map(x => ({ action: x.action, target: x.target || "" }))); if (error) throw new Error(error.message); fresh.forEach(x => { x._s = true; }); }
@@ -6428,6 +6453,42 @@ function giftPaysMerged(g){
 }
 
 { const _gis = giftImportSummary; giftImportSummary = st => { const n = st.items.filter(i => i.autoTag).length; return _gis(st) + (n ? '<div class="muted small" style="margin-top:4px">입금이 있고 아직 미환수가 남은 환수중 고객 <b>' + n + "명</b>은 '분할납부중'으로 자동 표시했어요.</div>" : ""); }; }
+
+/* =====================================================================
+   v103: 국세청 사업자 상태 확인 (서버 함수 nts-status · 공공데이터포털 서비스키 필요)
+   - 업체 상세의 [국세청 상태 확인], 서류·연락처의 [국세청 상태 일괄 확인], 서류 읽기 결과 창의 [국세청 상태조회]
+   - 사업자번호만 서버 함수로 보내고, 결과(상태 · 과세유형 · 폐업일 · 확인일)만 '거래처정보 설정' 표에 저장해요 (사업자번호는 저장하지 않아요)
+   - 휴업·폐업·미등록이면 전자계약 현황과 서류·연락처 목록의 업체 이름 옆에 경고 배지가 떠요
+   ===================================================================== */
+const DEMO_NTS = {};
+const ntsDigits = s => String(s || "").replace(/[^0-9]/g, "");
+const ntsHash = d => { let h = 2166136261; for (const ch of String(d)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); };
+const ntsDate = s => /^\d{8}$/.test(String(s || "")) ? s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8) : String(s || "");
+const NTS_LABEL = { active: ["정상 (계속사업자)", "b-green"], suspended: ["휴업", "b-amber"], closed: ["폐업", "b-red"], unregistered: ["국세청 미등록", "b-red"], unknown: ["확인 불가", "b-gray"] };
+const ntsLabel = st => (NTS_LABEL[st] || NTS_LABEL.unknown)[0];
+const ntsBadge = p => { const r = DEMO_NTS[p]; if (!r || !["suspended", "closed", "unregistered"].includes(r.state)) return ""; return ' <span class="badge ' + NTS_LABEL[r.state][1] + '" title="국세청 확인 ' + esc(String(r.at || "").slice(0, 10)) + '">' + esc(ntsLabel(r.state).replace(" (계속사업자)", "")) + "</span>"; };
+const ntsPick = (res, num) => { const it = ((res && res.items) || []).find(x => ntsDigits(x.b_no) === num) || ((res && res.items) || [])[0]; if (!it) throw new Error("국세청에서 결과를 받지 못했어요."); return it; };
+const ntsStore = (p, it, res, num) => { DEMO_NTS[p] = { state: it.state, b_stt: it.b_stt || "", tax_type: it.tax_type || "", end_dt: it.end_dt || "", at: (res && res.checked_at) || new Date().toISOString(), by: S.user.email, h: ntsHash(num) }; };
+const vaultNtsRows = () => { const m = {}; Object.keys(DEMO_NTS).forEach(p => { m["nts:" + p] = DEMO_NTS[p]; }); return m; };
+function vaultNtsBlock(p, r){
+  const n = DEMO_NTS[p], d = ntsDigits(r && r.biz_no), valid = d.length === 10, stale = !!(n && n.h && valid && n.h !== ntsHash(d));
+  let st; if (!n) st = '<span class="muted">아직 확인하지 않았어요</span>'; else { const L = NTS_LABEL[n.state] || NTS_LABEL.unknown; st = '<span class="badge ' + L[1] + '">' + esc(L[0]) + "</span>" + (n.tax_type ? ' <span class="small">' + esc(n.tax_type) + "</span>" : "") + (n.end_dt ? ' <span class="small red">폐업일 ' + esc(ntsDate(n.end_dt)) + "</span>" : "") + (stale ? ' <span class="badge b-amber">사업자번호가 바뀌었어요 · 다시 확인하세요</span>' : ""); }
+  return '<div class="sec" style="margin-top:14px">국세청 사업자 상태</div><div class="vf-row"><div class="muted small">현재 상태</div><div>' + st + '</div></div><div class="vf-row"><div class="muted small">확인</div><div>' + (n ? '<span class="muted small">' + esc(String(n.at || "").slice(0, 10)) + " · " + esc(uid(n.by || "")) + "</span> " : "") + '<button class="btn-line btn-small" data-act="ntscheck" data-p="' + esc(p) + '"' + (valid ? "" : " disabled") + ">국세청 상태 확인</button>" + (valid ? "" : ' <span class="muted small">사업자등록번호를 먼저 입력하세요</span>') + '<div class="muted small" style="margin-top:4px">사업자번호만 국세청에 보내요. 휴·폐업 반영은 최대 30분(신규 개업은 1~2일) 늦을 수 있어요.</div></div></div>';
+}
+{ const _vri = vaultReadInfo; vaultReadInfo = (p, r) => vaultNtsBlock(p, r) + _vri(p, r); }
+{ const _vbb = vaultBulkBtn; vaultBulkBtn = () => _vbb().replace(/<\/div>$/, '<button class="btn-line btn-small" data-act="ntscheckall">국세청 상태 일괄 확인</button></div>'); }
+async function ntsErr(error){
+  let code = "", msg = "";
+  try { const c = error.context; if (c && c.status === 404) return "국세청 상태조회 서버 함수(nts-status)가 아직 설치되지 않았어요. 설치 안내서를 확인하세요."; if (c && typeof c.json === "function"){ const j = await c.json(); code = (j && j.code) || ""; msg = (j && j.error) || ""; } } catch (e) { /* 아래에서 처리 */ }
+  const M = { no_key: "국세청 서비스키가 서버에 아직 설정되지 않았어요. 관리자가 설치 안내서의 '키 넣기'를 해야 해요.", bad_key: "국세청 서비스키가 올바르지 않거나 아직 승인되지 않았어요. 공공데이터포털의 활용신청 승인 여부와 키를 확인하세요.", no_access: "거래처정보 권한이 없어요.", no_vault: "거래처정보 서버 설정(서버 설정 20번)이 필요해요.", no_login: "다시 로그인해 주세요.", net: "국세청 서버에 연결하지 못했어요. 잠시 뒤 다시 해 보세요.", upstream: "국세청에서 오류가 왔어요. 잠시 뒤 다시 해 보세요.", bad_input: "사업자등록번호(숫자 10자리)를 확인하세요.", too_many: "한 번에 너무 많이 확인했어요. 나눠서 해 주세요." };
+  return M[code] || msg || (/Failed to send|fetch|network/i.test(String(error.message || "")) ? "서버 기능에 연결하지 못했어요. 설치 여부와 인터넷 연결을 확인해 주세요." : (error.message || "확인하지 못했어요."));
+}
+{ const _md3 = makeDemoAPI; makeDemoAPI = function(){ const a = _md3.apply(this, arguments);
+    a.ntsStatus = async nums => ({ ok: true, requested: nums.length, checked_at: new Date().toISOString(), items: nums.map(n => { const l = String(n).slice(-1), st = l === "0" ? "closed" : l === "9" ? "suspended" : l === "8" ? "unregistered" : "active"; return { b_no: String(n), state: st, b_stt: ({ closed: "폐업자", suspended: "휴업자", unregistered: "", active: "계속사업자" })[st], tax_type: st === "unregistered" ? "" : "부가가치세 일반과세자", end_dt: st === "closed" ? "20260915" : "", tax_type_change_dt: "" }; }) });
+    return a; }; }
+{ const _ml3 = makeLiveAPI; makeLiveAPI = function(){ const a = _ml3.apply(this, arguments);
+    a.ntsStatus = async nums => { const { data, error } = await S.sb.functions.invoke(CONFIG.NTS_FUNCTION || "nts-status", { body: { b_no: nums } }); if (error) throw new Error(await ntsErr(error)); if (!data || !Array.isArray(data.items)) throw new Error("국세청 결과를 읽지 못했어요."); return data; };
+    return a; }; }
 
 boot();
 
