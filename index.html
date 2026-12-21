@@ -805,6 +805,14 @@ td.suit-flow{min-width:480px;max-width:620px}
 .st-stack .badge{white-space:nowrap}
 .st-wait{font-size:11px;padding:2px 9px}
 
+/* ===== v101: 입금 이력 표 ===== */
+.pay-sum{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:14px 0 6px;font-size:15px}
+.pay-tbl{width:100%;min-width:520px;font-size:14px}
+.pay-tbl th{font-size:12px}
+.pay-tbl td{padding:10px 10px;vertical-align:middle}
+.pay-tbl tbody tr:nth-child(odd){background:#F8FAFC}
+.pay-tbl .amt{font-weight:800;font-size:16px;color:#0B1F4B}
+
 </style>
 </head>
 <body>
@@ -3795,7 +3803,7 @@ function giftDetailBase(g){
     '<table class="cols" style="border-collapse:separate;border-spacing:12px 0;margin:12px -12px 0"><tr><td style="vertical-align:top"><div class="card form"><b>연락 기록</b> <span class="muted small">고객에게 안내한 내용</span>' + (act ? '<div class="grid-f" style="margin-top:8px"><div><label class="f" for="gcdate">날짜</label><input type="date" id="gcdate" value="' + T + '"></div><div><label class="f" for="gcmethod">방법</label><select id="gcmethod">' + METHODS.map(m => "<option>" + m + "</option>").join("") + '</select></div><div><label class="f" for="gcprom">약속일(선택)</label><input type="date" id="gcprom"></div></div><input type="text" id="gcmemo" maxlength="200" placeholder="메모 (개인정보는 적지 마세요)" style="width:100%;margin-top:8px"><div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn-main" style="height:42px" data-act="giftcontact">기록 추가</button></div>' : "") +
     ((g.contacts || []).length ? '<div class="ghist">' + g.contacts.map(c => '<div class="gh"><b>' + esc(c.date) + "</b> " + (METHOD_IC[c.method] || "") + " " + esc(c.method) + (c.promise ? ' <span class="badge b-sky">약속 ' + esc(shortMD(c.promise)) + "</span>" : "") + (c.memo ? ' <span class="muted">· ' + esc(c.memo) + "</span>" : "") + ' <span class="muted small">' + esc(c.dept || "") + " " + esc(uid(c.by)) + "</span></div>").join("") + "</div>" : '<p class="muted small" style="margin:8px 0 0">아직 연락 기록이 없어요.</p>') + '</div></td><td style="vertical-align:top"><div class="card form"><b>입금 기록</b> <span class="muted small">고객이 보낸 환수금(사은품)</span>' + giftPayNote(g) +
     (can.giftPayFor(g) ? '<div class="grid-f" style="margin-top:8px"><div><label class="f" for="gpdate">입금일</label><input type="date" id="gpdate" value="' + T + '"></div><div><label class="f" for="gpamt">금액(원)</label><input type="number" id="gpamt" min="1"></div><div><label class="f" for="gppayer">입금자명</label><input type="text" id="gppayer" maxlength="40"></div>' + giftPayCorpHtml() + '</div><div class="row" style="margin-top:8px;justify-content:flex-end;gap:8px"><button class="btn-line btn-small" data-act="giftpayall">남은 금액 전부</button><button class="btn-main" style="height:42px" data-act="giftpay">입금 기록 추가</button></div>' : "") +
-    ((g.pays || []).length ? '<div class="ghist">' + g.pays.map((p, pi) => '<div class="gh"><b>' + esc(p.date) + "</b> " + won(p.amount) + " · " + esc(p.payer) + " · " + esc(p.corp) + ' <span class="muted small">' + esc(p.dept || "") + " " + esc(uid(p.by)) + "</span>" + (S.role === "admin" ? ' <button class="lnk danger" data-act="giftpaydel" data-pi="' + pi + '" aria-label="' + esc(p.date + " " + won(p.amount) + " 입금 기록 삭제") + '">삭제</button>' : "") + "</div>").join("") + "</div>" : '<p class="muted small" style="margin:8px 0 0">아직 입금 기록이 없어요.</p>') + "</div></td></tr></table>";
+    giftPayHistHtml(g) + "</div></td></tr></table>";
 }
 function giftStrip(){
   if (!(FEAT.giftclaw && can.giftView())) return "";
@@ -6373,8 +6381,7 @@ can.giftPayAny = () => { const v = (S.perm && S.perm.giftPayInput) || "action"; 
 const GIFT_SALES_CORP = "영업부 수금";
 function giftPayCorpHtml(id){
   id = id || "gpcorp";
-  if (can.action()) return '<div><label class="f" for="' + id + '">입금받은 법인</label><select id="' + id + '"><option value="">선택하세요</option>' + S.corps.map(c => "<option>" + esc(c) + "</option>").join("") + "</select></div>";
-  return '<div><label class="f">입금받은 곳</label><div class="muted small" style="padding-top:10px">영업부가 직접 받은 입금으로 기록돼요</div><input type="hidden" id="' + id + '" value="' + GIFT_SALES_CORP + '"></div>';
+  return '<div><label class="f" for="' + id + '">입금받은 법인</label><select id="' + id + '"><option value="">선택하세요</option>' + S.corps.map(c => "<option>" + esc(c) + "</option>").join("") + "</select>" + (S.corps.length ? "" : '<div class="muted small" style="margin-top:4px">등록된 법인이 없어요. 관리자가 관리 탭에서 입금받은 법인을 등록해야 해요.</div>') + "</div>";
 }
 { const _md = makeDemoAPI; makeDemoAPI = function(){ const a = _md.apply(this, arguments); a.giftAddPayOwn = async (id, p) => { const g = (S.gifts || []).find(x => x.id === id); if (!g || !can.giftPayFor(g)) throw new Error("이 건에는 입금 기록 권한이 없어요."); if (!can.action() && Number(p.amount) > Number(g.unrec)) throw new Error("남은 환수금(" + won(g.unrec) + ")보다 큰 금액은 입력할 수 없어요."); const sv = can.action; can.action = () => true; try { return await a.giftAddPay(id, p); } finally { can.action = sv; } }; return a; }; }
 { const _ml2 = makeLiveAPI; makeLiveAPI = function(){ const a = _ml2.apply(this, arguments); a.giftAddPayOwn = async (id, p) => { const r = await S.sb.rpc("gift_pay_add", { p_gift: id, p_date: p.date, p_amount: Math.round(p.amount), p_payer: p.payer, p_corp: p.corp }); if (r.error) throw new Error(/does not exist|Could not find the function|PGRST202/i.test(r.error.message || r.error.code || "") ? "서버 설정 21번(21_영업부입금.sql)을 아직 돌리지 않았어요." : r.error.message); }; return a; }; }
@@ -6391,7 +6398,17 @@ async function giftPaySubmit(g, date, amt, payer, corp){
 }
 function giftQpHtml(g){
   const n = (g.pays || []).length, sum = (g.pays || []).reduce((t, p) => t + Number(p.amount), 0);
-  return '<h3>입금 입력 · ' + esc(g.name_mask) + '</h3><div class="muted small" style="margin:0 0 10px">' + esc(g.svc_no) + " · " + esc(g.team) + " " + esc(giftAgentName(g)) + '</div><div class="row" style="gap:18px;margin:0 0 10px"><span>환수 필요 <b>' + won(g.need) + '</b></span><span>미환수 <b class="red">' + won(g.unrec) + "</b></span>" + (n ? '<span class="muted small">지금까지 입금 ' + n + "건 · " + won(sum) + "</span>" : "") + '</div><div class="grid-f"><div><label class="f" for="qpdate">입금일</label><input type="date" id="qpdate" value="' + todayISO() + '"></div><div><label class="f" for="qpamt">입금받은 금액(원)</label><input type="number" id="qpamt" min="1" inputmode="numeric" placeholder="분할 입금이면 이번에 받은 금액"></div><div><label class="f" for="qppayer">입금자명</label><input type="text" id="qppayer" maxlength="40"></div>' + giftPayCorpHtml("qpcorp") + '</div><div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn-line btn-small" data-act="giftpayall" data-t="qp">남은 금액 전부</button><span><button class="btn-line" data-act="modalcancel">취소</button> <button class="btn-main" style="height:44px" data-act="giftqpok">입금 기록 추가</button></span></div>';
+  return '<h3>입금 입력 · ' + esc(g.name_mask) + '</h3><div class="muted small" style="margin:0 0 10px">' + esc(g.svc_no) + " · " + esc(g.team) + " " + esc(giftAgentName(g)) + '</div><div class="row" style="gap:18px;margin:0 0 10px"><span>환수 필요 <b>' + won(g.need) + '</b></span><span>미환수 <b class="red">' + won(g.unrec) + "</b></span>" + (n ? '<span class="muted small">지금까지 입금 ' + n + "건 · " + won(sum) + "</span>" : "") + '</div>' + giftPayHistHtml(g, 3) + '<div class="grid-f" style="margin-top:12px"><div><label class="f" for="qpdate">입금일</label><input type="date" id="qpdate" value="' + todayISO() + '"></div><div><label class="f" for="qpamt">입금받은 금액(원)</label><input type="number" id="qpamt" min="1" inputmode="numeric" placeholder="분할 입금이면 이번에 받은 금액"></div><div><label class="f" for="qppayer">입금자명</label><input type="text" id="qppayer" maxlength="40"></div>' + giftPayCorpHtml("qpcorp") + '</div><div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn-line btn-small" data-act="giftpayall" data-t="qp">남은 금액 전부</button><span><button class="btn-line" data-act="modalcancel">취소</button> <button class="btn-main" style="height:44px" data-act="giftqpok">입금 기록 추가</button></span></div>';
+}
+
+/* ---------- v101: 입금 이력을 표로 · 합계 요약 ---------- */
+function giftPayHistHtml(g, limit){
+  const all = g.pays || [], list = limit ? all.slice(0, limit) : all, sum = all.reduce((t, p) => t + Number(p.amount), 0);
+  if (!all.length) return '<p class="muted small" style="margin:10px 0 0">아직 입금 기록이 없어요.</p>';
+  const corpTag = c => c === GIFT_FILE_CORP ? '<span class="badge b-gray">' + esc(c) + "</span>" : '<span class="badge b-sky">' + esc(c) + "</span>";
+  return '<div class="pay-sum"><span><b>입금 ' + all.length + "건</b> · 합계 <b>" + won(sum) + '</b></span><span class="muted">미환수 <b class="' + (Number(g.unrec) > 0 ? "red" : "") + '">' + won(g.unrec) + "</b></span></div>" +
+    '<div class="tw"><table class="pay-tbl"><thead><tr><th class="l">입금일</th><th class="n">금액</th><th class="l">입금자</th><th class="l">입금받은 법인</th>' + (limit ? "" : '<th class="l">기록</th>') + (!limit && S.role === "admin" ? "<th></th>" : "") + "</tr></thead><tbody>" +
+    list.map((p, pi) => '<tr><td class="l"><b>' + esc(p.date) + '</b></td><td class="n amt">' + won(p.amount) + '</td><td class="l">' + esc(p.payer) + '</td><td class="l">' + corpTag(p.corp) + "</td>" + (limit ? "" : '<td class="l muted small">' + esc(p.dept || "") + " " + esc(uid(p.by)) + "</td>") + (!limit && S.role === "admin" ? '<td><button class="lnk danger" data-act="giftpaydel" data-pi="' + all.indexOf(p) + '" aria-label="' + esc(p.date + " " + won(p.amount) + " 입금 기록 삭제") + '">삭제</button></td>' : "") + "</tr>").join("") + "</tbody></table></div>" + (limit && all.length > limit ? '<div class="muted small" style="margin-top:4px">최근 ' + limit + "건만 보여요. 전체는 고객 상세에서 볼 수 있어요.</div>" : "");
 }
 
 boot();
