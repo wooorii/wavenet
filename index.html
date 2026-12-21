@@ -3031,6 +3031,14 @@ async function v17Act(a, el){
       el.disabled = true; try { const res = await API.ntsStatus([b]), it = ntsPick(res, b); if (out) out.innerHTML = '<span class="badge ' + (NTS_LABEL[it.state] || NTS_LABEL.unknown)[1] + '">' + esc(ntsLabel(it.state)) + "</span>" + (it.tax_type ? " " + esc(it.tax_type) : "") + (it.end_dt ? ' <span class="red">폐업일 ' + esc(ntsDate(it.end_dt)) + "</span>" : ""); } catch (e) { toast(e.message, true); } finally { el.disabled = false; }
       return true;
     }
+    case "giftaudit": {
+      const st = S.giftStaged; if (!st || !st.rows){ toast("먼저 고객 환수 파일을 올려 주세요.", true); return true; }
+      el.disabled = true;
+      try { await reload(); } catch (e) { el.disabled = false; toast("서버 데이터를 새로 불러오지 못했어요: " + e.message, true); return true; }
+      const parsed = giftParse(st.rows); S.giftAudit = giftAuditCompute(parsed.items, S.gifts); S.giftAudit.name = st.name; S.giftAudit.at = new Date().toISOString();
+      el.disabled = false; openModal(giftAuditHtml(S.giftAudit)); return true;
+    }
+    case "giftauditxl": { if (!S.giftAudit){ return true; } if (!window.XLSX){ toast("엑셀 라이브러리를 불러오지 못했어요.", true); return true; } xlSave(giftAuditBook(S.giftAudit), "고객환수_서버대조_" + todayISO() + ".xlsx"); toast("대조 결과 엑셀을 만들었어요."); return true; }
     case "vaultbulkhelp": openModal('<h3 style="margin:0 0 8px">서류 폴더 만드는 방법</h3><div class="muted small" style="margin-bottom:8px">폴더를 올리면 <b>폴더 이름으로 업체</b>를, <b>파일 이름으로 서류 종류</b>를 알아서 나눠요. 올리기 전에 미리보기에서 바꿀 수 있어요.</div><pre class="vault-tree">서류모음/                  ← 이 폴더를 올려요\n├─ 가나다통신/             ← 업체 이름 (앱의 업체 이름과 같게)\n│   ├─ 사업자등록증.pdf    ← 사업자 · 등록증\n│   ├─ 신분증.jpg          ← 신분증 · 주민 · 운전면허 · 여권\n│   ├─ 통장사본.png        ← 통장 · 계좌\n│   └─ 계약서.pdf          ← 그 밖의 파일은 기타 서류\n└─ 라마바상사/\n    └─ 사업자등록증.png</pre><div class="muted small"><b>필수 서류</b> — 세금계산서 업체(정발행·역발행): 사업자등록증 · 신분증 · 통장 사본 3종 / 원천세 업체: 신분증 · 통장 사본 2종<br>· 이미지(png·jpg·gif·webp)와 PDF만 올라가요 (파일당 12MB 이하)<br>· 같은 종류가 이미 있으면 새 파일로 <b>교체</b>돼요<br>· 한 업체만 올릴 때는 그 업체를 열어 <b>[폴더 올리기]</b>를 누르면 폴더 이름과 상관없이 그 업체로 들어가요<br>· 신분증은 <b>주민등록번호 뒷자리를 가린 사본</b>으로 올려 주세요</div><div style="margin-top:12px"><button class="btn-main" data-act="vaultdocclose">닫기</button></div>'); return true;
     case "vaultbulkset": vaultBulkSet(Number(d.bi), d.f, d.v); return true;
     case "vaultbulkcancel": S.vaultBulk = null; closeModal(); return true;
@@ -3633,7 +3641,7 @@ const GIFT_STATUS = ["환수중", "환수완료", "환수비대상", "환수포�
 const GIFT_COLS = { id: ["ID"], status: ["상태"], name: ["고객명"], svc: ["가입서비스번호"], phone: ["전화번호1", "전화번호"], open: ["개통일"], team: ["유치부서"], agent: ["유치자"], occur: ["발생일"], reason: ["환수사유"], total: ["합계"], adjust: ["고객환수조정금액", "조정금액"], need: ["환수필요금액"], unrec: ["미환수금액"], n1: ["내용증명1차상태"], n2: ["내용증명2차상태"], col: ["추심대행상태"], crim: ["형사고소상태"], waive: ["환수포기금액"], paid: ["입금액(합)", "입금액합"], pdate: ["입금내역-입금일"], pamt: ["입금내역-입금액"], ptext: ["입금내역-통장표시내용"], ptime: ["입금내역-거래일시"] };
 const GIFT_REQ = ["status", "name", "svc", "phone", "open", "team", "agent", "occur", "reason", "total", "adjust", "need", "unrec"];
 const GIFT_LABEL = { id: "*ID", status: "상태", name: "고객명", svc: "가입서비스번호", phone: "전화번호1", open: "개통일", team: "유치부서", agent: "유치자", occur: "발생일", reason: "환수 사유", total: "합계", adjust: "고객환수 조정금액", need: "환수 필요 금액", unrec: "미환수 금액" };
-const GIFT_FIELDS = [["status", "상태"], ["total", "합계"], ["adjust", "조정금액"], ["need", "환수 필요 금액"], ["unrec", "미환수 금액"], ["occur_date", "발생일"], ["reason", "환수 사유"], ["team", "유치부서"], ["agent", "유치자"], ["svc_no", "가입서비스번호"]];
+const GIFT_FIELDS = [["status", "상태"], ["tag", "분할납부중 표시"], ["total", "합계"], ["adjust", "조정금액"], ["need", "환수 필요 금액"], ["unrec", "미환수 금액"], ["open_date", "개통일"], ["occur_date", "발생일"], ["reason", "환수 사유"], ["team", "유치부서"], ["agent", "유치자"], ["svc_no", "가입서비스번호"]];
 
 /* ---------- 파일 읽기 (CSV 인코딩 자동 판별) ---------- */
 function parseCSV(text){
@@ -3659,6 +3667,16 @@ function giftHash(s){
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return "K" + (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
 }
+/* 날짜 해석 (고객 환수 파일): 읽는 모양이 달라도 같은 날짜로 */
+function giftDateParse(s){
+  if (s instanceof Date && !isNaN(s)) return s.getFullYear() + "-" + pad2(s.getMonth() + 1) + "-" + pad2(s.getDate());
+  const t = String(s == null ? "" : s).trim(); if (!t) return "";
+  let m = t.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/); if (m) return m[1] + "-" + pad2(+m[2]) + "-" + pad2(+m[3]);
+  if (/^\d{5}(\.\d+)?$/.test(t)){ const n = Math.floor(Number(t)); if (n >= 20000 && n <= 80000){ const d = new Date(Date.UTC(1899, 11, 30) + n * 86400000); return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()); } }
+  m = t.match(/^(\d{1,2})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{4}|\d{2})(?!\d)/);
+  if (m){ let a = +m[1], b = +m[2], y = +m[3]; if (m[3].length === 2) y += y < 70 ? 2000 : 1900; let mo = a, da = b; if (a > 12 && b <= 12){ mo = b; da = a; } if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) return y + "-" + pad2(mo) + "-" + pad2(da); }
+  return "";
+}
 function giftParse(rows){
   const out = { items: [], errors: [], missing: [], total: 0, payLines: 0 };
   if (!rows.length){ out.errors.push("빈 파일이에요."); return out; }
@@ -3667,24 +3685,29 @@ function giftParse(rows){
   out.missing = GIFT_REQ.filter(k => idx[k] == null).map(k => GIFT_LABEL[k]);
   if (out.missing.length){ out.errors.push("필수 열이 없어요: " + out.missing.join(", ")); return out; }
   const cell = (r, k) => idx[k] == null ? "" : String(r[idx[k]] == null ? "" : r[idx[k]]).trim();
-  const date = s => { const m = String(s).match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return m ? m[1] + "-" + pad2(+m[2]) + "-" + pad2(+m[3]) : ""; };
+  const date = giftDateParse;
   const num = s => { const t = String(s).replace(/[,\s원]/g, ""); return t !== "" && isFinite(t) ? Math.round(Number(t)) : NaN; };
   const nk = s => String(s == null ? "" : s).replace(/[\s·.()\/_\-]/g, "");
   /* ID 열은 읽지 않아요. 상태·고객명이 있는 줄이 한 고객이고, 고객명 없이 입금내역만 있는 줄은 바로 위 고객의 입금 줄이에요. */
   const groups = []; let curG = null;
   rows.slice(1).forEach((r, n) => { const line = n + 2; if (cell(r, "status") || cell(r, "name")){ curG = { line, r, extra: [] }; groups.push(curG); } else if (curG && (cell(r, "pamt") || cell(r, "pdate"))) curG.extra.push(r); });
+  const bySrc = new Map(), looseQ = new Map(), tupleQ = new Map();
+  S.gifts.forEach(g => { const k = [g.svc_no, g.open_date, g.occur_date, g.name_m || g.name_mask].join("|"); if (!tupleQ.has(k)) tupleQ.set(k, []); tupleQ.get(k).push(g); });
+  S.gifts.forEach(g => { if (g.src_id) bySrc.set(String(g.src_id), g); if (!g.manual && (!g.open_date || !g.occur_date)){ const lk = [g.svc_no, g.name_mask, g.reason, g.need].join("|"); if (!looseQ.has(lk)) looseQ.set(lk, []); looseQ.get(lk).push(g); } });
   const byId = new Map(S.gifts.map(g => [g.id, g])), byTuple = new Map(S.gifts.map(g => [[g.svc_no, g.open_date, g.occur_date, g.name_m || g.name_mask].join("|"), g])), manuals = S.gifts.filter(g => g.manual), seenKey = new Map(), usedIds = new Set(), sig = a => a.map(p => p.date + ":" + p.amount).sort().join("|");
-  groups.forEach(gr => {
+  /* 고객 번호 정하기: ① 같은 번호가 이미 있는 고객을 먼저 모두 확정 → ② 나머지는 원래 ID · 번호/날짜/이름 · 날짜 없이 저장된 예전 고객 순으로 찾고 → ③ 없으면 새 번호 */
+  const pre = groups.map(gr => { const r = gr.r, rawName = cell(r, "name"), svc = cell(r, "svc"), open = date(cell(r, "open")), occur = date(cell(r, "occur")), key = [nk(rawName), svc, open, occur].join("|"), dupN = (seenKey.get(key) || 0) + 1; seenKey.set(key, dupN); return { hid: giftHash(key) + (dupN > 1 ? "-" + dupN : ""), svc, open, occur, name_mask: maskName(rawName, CONFIG.NAME_MASK), reason: cell(r, "reason"), need: num(cell(r, "need")), sid: String(cell(r, "id")).replace(/["'\s]/g, ""), status: cell(r, "status").replace(/\s*\(.+\)$/, ""), pick: null, id: "" }; });
+  pre.forEach(p => { if (byId.has(p.hid) && !usedIds.has(p.hid)){ p.pick = byId.get(p.hid); usedIds.add(p.hid); } });
+  pre.forEach(p => { if (p.pick) return; const exS = /^\d{5,25}$/.test(p.sid) ? bySrc.get(p.sid) : null; if (exS && !usedIds.has(exS.id)) p.pick = exS; else { const cands = (tupleQ.get([p.svc, p.open, p.occur, p.name_mask].join("|")) || []).filter(c => !usedIds.has(c.id)), sc = c => (Number(c.need) === p.need ? 4 : 0) + (c.reason === p.reason ? 2 : 0) + (c.status === p.status ? 1 : 0), exT = cands.sort((a, b) => sc(b) - sc(a))[0]; if (exT) p.pick = exT; else { const q = looseQ.get([p.svc, p.name_mask, p.reason, p.need].join("|")); while (q && q.length){ const c0 = q.shift(); if (!usedIds.has(c0.id)){ p.pick = c0; break; } } } } if (p.pick) usedIds.add(p.pick.id); });
+  pre.forEach(p => { p.id = p.pick ? p.pick.id : p.hid; usedIds.add(p.id); });
+  groups.forEach((gr, gi) => {
     const r = gr.r; out.total++;
     const it = { line: gr.line, id: "", warns: [], error: "", fields: null, legal: null, kind: "", pays: [], paysChanged: false };
     const rawName = cell(r, "name"), rawStatus = cell(r, "status"), sm = rawStatus.match(/^환수중\s*\((.+)\)$/); let status = rawStatus, tag = "";
     if (sm){ status = "환수중"; tag = sm[1].trim(); }
     const tm = cell(r, "team").match(/^(.*?)\s*\((.*)\)\s*$/), agent = cell(r, "agent").replace(/\s*\([^()]*@[^()]*\)\s*$/, "").trim();
     const f = { status, tag, name_mask: maskName(rawName, CONFIG.NAME_MASK), phone_mask: maskPhone(cell(r, "phone")), svc_no: cell(r, "svc"), open_date: date(cell(r, "open")), team: tm ? tm[1] : cell(r, "team"), team_code: tm ? tm[2] : "", agent, occur_date: date(cell(r, "occur")), reason: cell(r, "reason"), total: num(cell(r, "total")), adjust: num(cell(r, "adjust")), need: num(cell(r, "need")), unrec: NaN };
-    const key = [nk(rawName), f.svc_no, f.open_date, f.occur_date].join("|"), dupN = (seenKey.get(key) || 0) + 1; seenKey.set(key, dupN);
-    const hid = giftHash(key) + (dupN > 1 ? "-" + dupN : ""), exT = byTuple.get([f.svc_no, f.open_date, f.occur_date, f.name_mask].join("|"));
-    /* 같은 번호가 있으면 그 고객, 없으면 (예전에 다른 번호로 들어온 같은 고객) 이름·번호·날짜가 같은 기존 고객, 그것도 없으면 새 번호 */
-    it.id = byId.has(hid) ? hid : (exT && !usedIds.has(exT.id) ? exT.id : hid); usedIds.add(it.id);
+    it.id = pre[gi].id;
     const bad = ["total", "adjust", "need"].filter(k => isNaN(f[k]));
     if (bad.length){ it.error = "값을 읽지 못했어요: " + bad.map(k => ({ total: "합계", adjust: "조정금액", need: "환수 필요 금액" }[k])).join(", "); it.kind = "error"; out.items.push(it); return; }
     /* 입금내역: 이 줄 + 이어지는 줄 */
@@ -3726,7 +3749,7 @@ function giftParse(rows){
   return out;
 }
 
-function giftDiff(ex, f){ return GIFT_FIELDS.filter(([k]) => String(ex[k]) !== String(f[k])).map(([k, label]) => ({ key: k, label, from: ex[k], to: f[k] })); }
+function giftDiff(ex, f){ const sv = v => v == null ? "" : String(v); return GIFT_FIELDS.filter(([k]) => sv(ex[k]) !== sv(f[k])).map(([k, label]) => ({ key: k, label, from: ex[k], to: f[k] })); }
 
 /* ---------- 환수율 규칙 (초기: 해지 + 365일 이내 = 100%) ---------- */
 function giftDays(g){ return (g.open_date && g.occur_date) ? daysBetween(g.open_date, g.occur_date) : 0; }
@@ -3811,8 +3834,8 @@ async function giftHandleFile(file){
   try {
     let rows;
     if (/\.csv$/i.test(file.name)) rows = parseCSV(await readTextSmart(file));
-    else { if (!window.XLSX){ S.giftStaged = { name: file.name, error: "엑셀 라이브러리를 불러오지 못했어요." }; renderTab(); return; } const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" }); }
-    const r = giftParse(rows); S.giftStaged = r.errors.length && !r.items.length ? { name: file.name, error: r.errors.join(" ") } : { name: file.name, items: r.items };
+    else { if (!window.XLSX){ S.giftStaged = { name: file.name, error: "엑셀 라이브러리를 불러오지 못했어요." }; renderTab(); return; } const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "", dateNF: "yyyy-mm-dd" }); }
+    const r = giftParse(rows); S.giftStaged = r.errors.length && !r.items.length ? { name: file.name, error: r.errors.join(" ") } : { name: file.name, items: r.items, rows };
   } catch (e) { S.giftStaged = { name: file.name, error: e.message || "파일을 읽지 못했어요." }; }
   S.giftTab = "import"; S.giftId = ""; renderTab();
 }
@@ -6506,6 +6529,58 @@ async function ntsErr(error){
 /* ---------- v105: 환수 대상 목록 표기 정리 ---------- */
 const giftMismatchChip = g => g.status === "환수중" && giftRule(g).state === "diff" ? giftRuleChip(g) : "";
 const giftDatesCell = g => { const o = g.open_date, c = g.occur_date; if (!o && !c) return '<span class="muted">-</span>'; return (o ? esc(shortMD(o)) : "-") + " → " + (c ? esc(shortMD(c)) : "-") + (o && c ? ' <span class="' + (giftDays(g) > 365 ? "red" : "") + '">(' + giftDays(g) + "일)</span>" : ""); };
+
+/* =====================================================================
+   v107: 서버 데이터 ↔ 고객 환수 파일 대조 점검 (저장하지 않고 비교만 해요)
+   ===================================================================== */
+function giftAuditCompute(items, gifts){
+  const valid = items.filter(i => i.fields && i.kind !== "error"), errs = items.filter(i => i.kind === "error" || !i.fields);
+  const byId = new Map(gifts.map(g => [g.id, g])), seen = new Set(), issues = [], adj = [], onlyFile = [], onlyApp = [];
+  const mk = () => ({ n: 0, st: { "환수중": 0, "환수완료": 0, "환수비대상": 0, "환수포기": 0 }, tag: 0, need: 0, unrec: 0, payN: 0, payAmt: 0, withPay: 0, open: 0, occur: 0 });
+  const F = mk(), A = mk(), add = (o, f, pays) => { o.n++; o.st[f.status] = (o.st[f.status] || 0) + 1; if (f.tag) o.tag++; o.need += Number(f.need) || 0; if (f.status === "환수중") o.unrec += Number(f.unrec) || 0; o.payN += pays.length; o.payAmt += pays.reduce((t, p) => t + Number(p.amount), 0); if (pays.length) o.withPay++; if (f.open_date) o.open++; if (f.occur_date) o.occur++; };
+  const psig = a => a.map(p => String(p.date).slice(0, 10) + ":" + Number(p.amount)).sort().join("|"), psum = a => a.reduce((t, p) => t + Number(p.amount), 0);
+  valid.forEach(it => {
+    const f = it.fields, ex = byId.get(it.id), base = { id: it.id, line: it.line, name: f.name_mask, svc: f.svc_no }; add(F, f, it.pays);
+    if (!ex){ onlyFile.push(Object.assign({}, base, { note: "서버에 없는 고객" })); return; }
+    seen.add(it.id); const fp = (ex.pays || []).filter(p => p.corp === GIFT_FILE_CORP), ap = (ex.pays || []).filter(p => p.corp !== GIFT_FILE_CORP); add(A, ex, fp);
+    const chk = (label, a, b, hint) => { if (String(a == null ? "" : a) !== String(b == null ? "" : b)) issues.push(Object.assign({}, base, { field: label, file: b == null ? "" : b, app: a == null ? "" : a, hint: hint || "" })); };
+    const hasApp = ap.length > 0 || Number(ex.app_adj || 0) > 0;
+    chk("상태", ex.status, f.status, hasApp ? "앱 입금으로 바뀐 상태일 수 있어요" : ""); chk("분할납부중 표시", ex.tag || "", f.tag || "", hasApp ? "앱 입금으로 자동 표시됐을 수 있어요" : "");
+    chk("환수 필요 금액", ex.need, f.need); chk("합계", ex.total, f.total); chk("고객환수 조정금액", ex.adjust, f.adjust); chk("개통일", ex.open_date || "", f.open_date); chk("발생일", ex.occur_date || "", f.occur_date);
+    chk("유치부서", ex.team, f.team); chk("유치자", ex.agent, f.agent); chk("환수 사유", ex.reason, f.reason); chk("가입서비스번호", ex.svc_no, f.svc_no); chk("고객명(가림)", ex.name_mask, f.name_mask);
+    const adjv = Number(ex.app_adj || 0);
+    if (Number(ex.unrec) !== Number(f.unrec)){ if (adjv > 0 && Number(ex.unrec) === Number(f.unrec) - adjv) adj.push(Object.assign({}, base, { field: "미환수 금액", file: f.unrec, app: ex.unrec, note: "앱에서 입력한 입금 " + won(adjv) + "이 반영된 차이 (정상)" })); else issues.push(Object.assign({}, base, { field: "미환수 금액", file: f.unrec, app: ex.unrec, hint: hasApp ? "앱 입금이 있는 고객이에요" : "" })); }
+    if (psig(fp) !== psig(it.pays)) issues.push(Object.assign({}, base, { field: "파일 입금 내역", file: it.pays.length + "건 · " + won(psum(it.pays)), app: fp.length + "건 · " + won(psum(fp)), hint: "" }));
+    if (ap.length) adj.push(Object.assign({}, base, { field: "앱에서 입력한 입금", file: "", app: ap.length + "건 · " + won(psum(ap)), note: "앱에서 직접 입력한 입금 (파일에는 없는 게 정상)" }));
+  });
+  gifts.forEach(g => { if (!seen.has(g.id)) onlyApp.push({ id: g.id, name: g.name_mask, svc: g.svc_no, status: g.status, manual: !!g.manual, note: g.manual ? "직접 입력한 건 (파일에 없는 게 정상)" : "파일에 없는 고객" }); });
+  const types = {}; issues.forEach(x => { types[x.field] = (types[x.field] || 0) + 1; });
+  const ng = new Set(issues.map(x => x.id)); const real = onlyApp.filter(x => !x.manual);
+  return { F, A, issues, adj, onlyFile, onlyApp, onlyAppReal: real, types, errs: errs.length, customersWithIssue: ng.size, ok: !issues.length && !onlyFile.length && !real.length && !errs.length, total: valid.length, serverTotal: gifts.length };
+}
+function giftAuditHtml(a){
+  const row = (l, f, s, money) => { const same = String(f) === String(s); return '<tr><td class="l">' + l + '</td><td class="n">' + (money ? won(f) : fmt(f)) + '</td><td class="n">' + (money ? won(s) : fmt(s)) + '</td><td>' + (same ? '<span class="badge b-green">일치</span>' : '<span class="badge b-red">다름 ' + (money ? won(s - f) : fmt(s - f)) + "</span>") + "</td></tr>"; };
+  const F = a.F, A = a.A, st = ["환수중", "환수완료", "환수비대상", "환수포기"];
+  const sum = '<table style="min-width:520px"><thead><tr><th class="l">항목</th><th class="n">파일</th><th class="n">서버 (같은 고객)</th><th></th></tr></thead><tbody>' + row("고객 수", F.n, A.n) + st.map(s => row(s, F.st[s] || 0, A.st[s] || 0)).join("") + row("분할납부중 표시", F.tag, A.tag) + row("환수 필요 금액 합계", F.need, A.need, true) + row("미환수 합계 (환수중)", F.unrec, A.unrec, true) + row("파일 입금 건수", F.payN, A.payN) + row("파일 입금 합계", F.payAmt, A.payAmt, true) + row("입금이 있는 고객", F.withPay, A.withPay) + row("개통일이 있는 고객", F.open, A.open) + row("발생일이 있는 고객", F.occur, A.occur) + "</tbody></table>";
+  const banner = a.ok ? '<div class="notice" style="background:#EAF7EF;border-color:#BFE3CB"><b>파일과 서버 데이터가 모두 일치해요</b> — 파일 ' + fmt(a.total) + '명이 서버에 같은 값으로 저장돼 있어요.' + (a.adj.length ? " (앱에서 직접 입력한 입금 등 정상 차이 " + a.adj.length + "건은 아래 엑셀에 따로 있어요)" : "") + "</div>" : '<div class="notice" style="background:#FDECEC;border-color:#F3C2C2"><b>다른 값이 있어요</b> — 값이 다른 고객 ' + fmt(a.customersWithIssue) + "명(" + fmt(a.issues.length) + "건)" + (a.onlyFile.length ? " · 서버에 없는 고객 " + fmt(a.onlyFile.length) + "명" : "") + (a.onlyAppReal.length ? " · 파일에 없는 서버 고객 " + fmt(a.onlyAppReal.length) + "명" : "") + (a.errs ? " · 읽지 못한 줄 " + a.errs + "줄" : "") + "</div>";
+  const types = Object.keys(a.types).length ? '<div class="muted small" style="margin:8px 0 4px">다른 항목별 건수</div><div class="row" style="gap:8px;flex-wrap:wrap">' + Object.keys(a.types).sort((x, y) => a.types[y] - a.types[x]).map(k => '<span class="badge b-amber">' + esc(k) + " " + fmt(a.types[k]) + "</span>").join("") + "</div>" : "";
+  const list = a.issues.slice(0, 60).map(x => "<tr><td class=\"l\"><b>" + esc(x.name) + '</b> <span class="muted small">' + esc(x.svc || "") + "</span></td><td class=\"l\">" + esc(x.field) + '</td><td class="l">' + esc(x.file) + '</td><td class="l">' + esc(x.app) + '</td><td class="l small muted">' + esc(x.hint || "") + "</td></tr>").join("");
+  return '<div class="vl-wide-mark"></div><h3 style="margin:0 0 4px">서버 데이터와 파일 대조 결과</h3><div class="muted small" style="margin-bottom:8px">' + esc(a.name || "") + " · 서버 고객 " + fmt(a.serverTotal) + "명 · 파일 " + fmt(a.total) + "명 · 방금 서버에서 새로 불러와 비교했어요 (아무것도 저장하지 않았어요)</div>" + banner + '<div class="tw" style="margin-top:10px">' + sum + "</div>" + types +
+    (a.issues.length ? '<div class="tw" style="margin-top:10px;max-height:34vh;overflow:auto"><table style="min-width:760px"><thead><tr><th class="l">고객</th><th class="l">항목</th><th class="l">파일 값</th><th class="l">서버 값</th><th class="l">참고</th></tr></thead><tbody>' + list + "</tbody></table></div>" + (a.issues.length > 60 ? '<div class="muted small">앞의 60건만 보여요. 전체는 엑셀로 받으세요.</div>' : "") : "") +
+    '<div class="row" style="margin-top:12px;justify-content:flex-end;gap:8px"><button class="btn-line" data-act="giftauditxl">엑셀로 받기 (전체 목록)</button><button class="btn-main" data-act="modalcancel">닫기</button></div>';
+}
+function giftAuditBook(a){
+  const F = a.F, A = a.A, st = ["환수중", "환수완료", "환수비대상", "환수포기"], d = (f, s) => (typeof f === "number" && typeof s === "number") ? s - f : "";
+  const sum = [["고객 수", F.n, A.n], ...st.map(s => [s, F.st[s] || 0, A.st[s] || 0]), ["분할납부중 표시", F.tag, A.tag], ["환수 필요 금액 합계", F.need, A.need], ["미환수 합계 (환수중)", F.unrec, A.unrec], ["파일 입금 건수", F.payN, A.payN], ["파일 입금 합계", F.payAmt, A.payAmt], ["입금이 있는 고객", F.withPay, A.withPay], ["개통일이 있는 고객", F.open, A.open], ["발생일이 있는 고객", F.occur, A.occur]].map(([l, f, s]) => [l, f, s, f === s ? "일치" : "다름", d(f, s)]);
+  return [
+    { name: "요약", ws: xlTable(["항목", "파일", "서버(같은 고객)", "결과", "차이"], sum.concat([["", "", "", "", ""], ["점검 파일", a.name || "", "", "", ""], ["점검 시각", String(a.at || "").slice(0, 19).replace("T", " "), "", "", ""], ["서버 고객 수(전체)", a.serverTotal, "", "", ""], ["값이 다른 건", a.issues.length, "", "", ""], ["서버에 없는 고객", a.onlyFile.length, "", "", ""], ["파일에 없는 서버 고객(직접 입력 제외)", a.onlyAppReal.length, "", "", ""]]), { widths: [34, 18, 18, 10, 14], money: [1, 2, 4] }) },
+    { name: "값이 다른 건", ws: xlTable(["파일 줄", "고객(가림)", "가입서비스번호", "항목", "파일 값", "서버 값", "참고", "고객 번호"], a.issues.map(x => [x.line, x.name, x.svc, x.field, x.file, x.app, x.hint || "", x.id]), { widths: [9, 14, 22, 18, 22, 22, 30, 16] }) },
+    { name: "서버에 없는 고객", ws: xlTable(["파일 줄", "고객(가림)", "가입서비스번호", "참고", "고객 번호"], a.onlyFile.map(x => [x.line, x.name, x.svc, x.note, x.id]), { widths: [9, 14, 22, 22, 16] }) },
+    { name: "파일에 없는 서버 고객", ws: xlTable(["고객(가림)", "가입서비스번호", "상태", "참고", "고객 번호"], a.onlyApp.map(x => [x.name, x.svc, x.status, x.note, x.id]), { widths: [14, 22, 12, 30, 16] }) },
+    { name: "정상 차이(앱 입력)", ws: xlTable(["파일 줄", "고객(가림)", "가입서비스번호", "항목", "파일 값", "서버 값", "설명", "고객 번호"], a.adj.map(x => [x.line, x.name, x.svc, x.field, x.file, x.app, x.note, x.id]), { widths: [9, 14, 22, 18, 18, 18, 44, 16] }) }
+  ];
+}
+{ const _gis2 = giftImportSummary; giftImportSummary = st => _gis2(st) + (can.action() ? '<div class="row" style="margin-top:10px;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn-line btn-small" data-act="giftaudit">서버 데이터와 대조 점검</button><span class="muted small">서버에 저장된 값이 이 파일과 정확히 같은지 고객별로 확인하고 엑셀로 받아요 (아무것도 저장하지 않아요)</span></div>' : ""); }
 
 boot();
 
