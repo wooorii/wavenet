@@ -871,7 +871,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_lbbuN5JajDsMeBMgUMiXJw_XdGB-ZsN",   // Supabase > Project Settings > API 의 Publishable key (anon key)
   NW_FUNCTION: "dynamic-worker",   // 네이버웍스 로그인 도우미(Supabase Edge Function)의 주소 이름 — Supabase 함수 주소가 .../functions/v1/이름 일 때 그 이름
   PII_ACTIVE: true,   // true: 환수중(분할납부중 포함) 고객은 이름·연락처를 가림 없이 보관·표시하고, 환수완료·비대상·포기가 되면 가림 규칙을 적용
-  COMPANY_NAME: "웨이브넷", NTS_FUNCTION: "nts-status", // 국세청 사업자 상태조회 서버 함수(Edge Function) 이름
+  COMPANY_NAME: "웨이브넷", NTS_FUNCTION: "rapid-task", // 국세청 사업자 상태조회 서버 함수(Edge Function)의 주소 끝 글자 — Supabase 함수 목록의 URL(…/functions/v1/이 글자)과 같아야 해요 (목록의 NAME 이 아니에요)
       // 전자계약 안내문의 {회사명}에 들어가요
   NAME_MASK: "middle",     // 고객명 가리는 방식: "middle" → 김○미 / "first" → 김○○
   VAT: 0.10,
@@ -6561,15 +6561,15 @@ function vaultNtsBlock(p, r){
 { const _vbb = vaultBulkBtn; vaultBulkBtn = () => _vbb().replace(/<\/div>$/, '<button class="btn-line btn-small" data-act="ntscheckall">국세청 상태 일괄 확인</button></div>'); }
 async function ntsErr(error){
   let code = "", msg = "";
-  try { const c = error.context; if (c && c.status === 404) return "국세청 상태조회 서버 함수(nts-status)가 아직 설치되지 않았어요. 설치 안내서를 확인하세요."; if (c && typeof c.json === "function"){ const j = await c.json(); code = (j && j.code) || ""; msg = (j && j.error) || ""; } } catch (e) { /* 아래에서 처리 */ }
+  try { const c = error.context; if (c && c.status === 404) return "국세청 상태조회 서버 함수(" + (CONFIG.NTS_FUNCTION || "rapid-task") + ")가 아직 설치되지 않았어요. 설치 안내서를 확인하세요."; if (c && typeof c.json === "function"){ const j = await c.json(); code = (j && j.code) || ""; msg = (j && j.error) || ""; } } catch (e) { /* 아래에서 처리 */ }
   const M = { no_key: "국세청 서비스키가 서버에 아직 설정되지 않았어요. 관리자가 설치 안내서의 '키 넣기'를 해야 해요.", bad_key: "국세청 서비스키가 올바르지 않거나 아직 승인되지 않았어요. 공공데이터포털의 활용신청 승인 여부와 키를 확인하세요.", no_access: "거래처정보 권한이 없어요.", no_vault: "거래처정보 서버 설정(서버 설정 20번)이 필요해요.", no_login: "다시 로그인해 주세요.", net: "국세청 서버에 연결하지 못했어요. 잠시 뒤 다시 해 보세요.", upstream: "국세청에서 오류가 왔어요. 잠시 뒤 다시 해 보세요.", bad_input: "사업자등록번호(숫자 10자리)를 확인하세요.", too_many: "한 번에 너무 많이 확인했어요. 나눠서 해 주세요." };
-  return M[code] || msg || ((error && error.name === "FunctionsFetchError") || /Failed to send|fetch|network/i.test(String(error.message || "")) ? "국세청 확인 서버 함수(" + (CONFIG.NTS_FUNCTION || "nts-status") + ")에 연결하지 못했어요. 함수를 아직 만들지 않았거나 이름이 다르면 이렇게 나와요. Supabase의 Edge Functions에 이 이름으로 배포돼 있는지 확인해 주세요." : (error.message || "확인하지 못했어요."));
+  return M[code] || msg || ((error && error.name === "FunctionsFetchError") || /Failed to send|fetch|network/i.test(String(error.message || "")) ? "국세청 확인 서버 함수에 연결하지 못했어요. Supabase Edge Functions 목록에서 주소(URL)가 …/functions/v1/" + (CONFIG.NTS_FUNCTION || "rapid-task") + " 로 끝나는 함수가 배포돼 있는지 확인해 주세요. (목록의 이름이 아니라 주소 끝 글자가 맞아야 해요)" : (error.message || "확인하지 못했어요."));
 }
 { const _md3 = makeDemoAPI; makeDemoAPI = function(){ const a = _md3.apply(this, arguments);
     a.ntsStatus = async nums => ({ ok: true, requested: nums.length, checked_at: new Date().toISOString(), items: nums.map(n => { const l = String(n).slice(-1), st = l === "0" ? "closed" : l === "9" ? "suspended" : l === "8" ? "unregistered" : "active"; return { b_no: String(n), state: st, b_stt: ({ closed: "폐업자", suspended: "휴업자", unregistered: "", active: "계속사업자" })[st], tax_type: st === "unregistered" ? "" : "부가가치세 일반과세자", end_dt: st === "closed" ? "20260915" : "", tax_type_change_dt: "" }; }) });
     return a; }; }
 { const _ml3 = makeLiveAPI; makeLiveAPI = function(){ const a = _ml3.apply(this, arguments);
-    a.ntsStatus = async nums => { const { data, error } = await S.sb.functions.invoke(CONFIG.NTS_FUNCTION || "nts-status", { body: { b_no: nums } }); if (error) throw new Error(await ntsErr(error)); if (!data || !Array.isArray(data.items)) throw new Error("국세청 결과를 읽지 못했어요."); return data; };
+    a.ntsStatus = async nums => { const { data, error } = await S.sb.functions.invoke(CONFIG.NTS_FUNCTION || "rapid-task", { body: { b_no: nums } }); if (error) throw new Error(await ntsErr(error)); if (!data || !Array.isArray(data.items)) throw new Error("국세청 결과를 읽지 못했어요."); return data; };
     return a; }; }
 
 /* ---------- v105: 환수 대상 목록 표기 정리 ---------- */
