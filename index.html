@@ -3717,7 +3717,7 @@ function giftParse(rows){
   if (out.missing.length){ out.errors.push("필수 열이 없어요: " + out.missing.join(", ")); return out; }
   const cell = (r, k) => idx[k] == null ? "" : String(r[idx[k]] == null ? "" : r[idx[k]]).trim();
   const date = giftDateParse;
-  const num = s => { const t = String(s).replace(/[,\s원]/g, ""); return t !== "" && isFinite(t) ? Math.round(Number(t)) : NaN; };
+  const num = s => { let t = String(s == null ? "" : s).replace(/[,\s원₩￦$]/g, "").replace(/[−–—]/g, "-"); if (/^\(.+\)$/.test(t)) t = "-" + t.slice(1, -1); if (/^-+$/.test(t)) return 0; return t !== "" && isFinite(t) ? Math.round(Number(t)) : NaN; };
   const nk = s => String(s == null ? "" : s).replace(/[\s·.()\/_\-]/g, "");
   /* ID 열은 읽지 않아요. 상태·고객명이 있는 줄이 한 고객이고, 고객명 없이 입금내역만 있는 줄은 바로 위 고객의 입금 줄이에요. */
   const groups = []; let curG = null;
@@ -3738,13 +3738,14 @@ function giftParse(rows){
     if (sm){ status = "환수중"; tag = sm[1].trim(); }
     const tm = cell(r, "team").match(/^(.*?)\s*\((.*)\)\s*$/), agent = agentClean(cell(r, "agent"));
     const f = { status, tag, name_mask: maskName(rawName, CONFIG.NAME_MASK), phone_mask: maskPhone(cell(r, "phone")), svc_no: cell(r, "svc"), open_date: date(cell(r, "open")), team: tm ? tm[1] : cell(r, "team"), team_code: tm ? tm[2] : "", agent, occur_date: date(cell(r, "occur")), reason: cell(r, "reason"), total: num(cell(r, "total")), adjust: num(cell(r, "adjust")), need: num(cell(r, "need")), unrec: NaN };
+    if (isNaN(f.total) && String(cell(r, "total")).trim() === "" && !isNaN(f.need) && !isNaN(f.adjust)){ f.total = f.need + f.adjust; it.warns.push("합계가 비어 있어 환수 필요 금액 + 조정금액으로 계산했어요"); }
     it.id = pre[gi].id;
     const bad = ["total", "adjust", "need"].filter(k => isNaN(f[k]));
-    if (bad.length){ it.error = "값을 읽지 못했어요: " + bad.map(k => ({ total: "합계", adjust: "조정금액", need: "환수 필요 금액" }[k])).join(", "); it.kind = "error"; out.items.push(it); return; }
+    if (bad.length){ it.error = "값을 읽지 못했어요: " + bad.map(k => { const nm = { total: "합계", adjust: "조정금액", need: "환수 필요 금액" }[k], rv = String(cell(r, k)).trim(); return nm + " (읽은 값: " + (rv === "" ? "빈 칸" : "\"" + rv.slice(0, 24) + "\"") + ")"; }).join(", "); it.kind = "error"; out.items.push(it); return; }
     /* 입금내역: 이 줄 + 이어지는 줄 */
     const pf = num(cell(r, "paid")); f.paid_file = isNaN(pf) ? 0 : pf;
     f.name_full = status === "환수중" ? rawName : ""; f.phone_full = status === "환수중" ? cell(r, "phone") : "";
-    { const sid = String(cell(r, "id")).replace(/["'\s]/g, ""); f.src_id = /^\d{5,25}$/.test(sid) ? sid : ""; }
+    { const sid = String(cell(r, "id")).replace(/["'\s]/g, ""); f.src_id = /^\d{5,25}$/.test(sid) ? sid : ""; if (!f.src_id) it.warns.push(sid === "" ? "고객 ID(맨 앞 열)가 비어 있어요" : "고객 ID(맨 앞 열)를 숫자로 읽지 못했어요 (읽은 값: \"" + sid.slice(0, 24) + "\")"); }
     [r].concat(gr.extra).forEach(x => { const a = num(cell(x, "pamt")); if (isNaN(a) || a <= 0) return; const d = date(cell(x, "pdate")) || date(cell(x, "ptime")); it.pays.push({ date: d || f.occur_date || todayISO(), amount: a, payer: cell(x, "ptext").slice(0, 60), corp: GIFT_FILE_CORP, nodate: !d }); });
     out.payLines += it.pays.length;
     /* 미환수 금액: 파일 값이 있으면 그 값, 비어 있으면 환수 필요 금액 − 입금액(합) */
