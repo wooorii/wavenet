@@ -1246,7 +1246,7 @@ function matchSubNos(stmtRows, groups, partner){
 const S = { mode: "demo", sb: null, uid: null, user: null, role: null, member: null, channel: null,
   statements: [], lines: [], actions: [], members: [], taxRows: [], taxLog: [], cases: [], events: [], taxOK: true, legalOK: true, rows: [],
   tab: "overview", sel: { partner: "", date: "" }, caseId: 0, staged: [], sort: { key: "settle_date", dir: -1 },
-  f: { q: "", status: "", tax: "", legal: "", open: false, lp: "", lk: "" }, from: "overview", notes: {}, notesOK: false, noteDraft: {}, noteExp: {}, subStat: null, subLog: [], subServerOK: false, keepSub: true, normalLines: [], normalOK: false, lgPanel: null, grpMode: true, grpOpen: {}, scope: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true }, perm: { legalView: "all", dunUse: "action", planUse: "action", depView: "action", giftView: "all", partnerView: "all", logView: "all", doneView: "all", costView: "all", giftPays: "all", taxUse: "action", suitView: "action", alertView: "all", giftAgents: "all", giftProofs: "all", giftDone: "all", giftImport: "action", giftExport: "all", giftPayInput: "action", giftReveal: "action" }, corps: [], deposits: [], summaries: [], delLog: [], delCfg: { on: false, days: 90, notice: 7, since: "", includeMissing: false, giftDays: 60 }, holds: [], demoOffset: 0, doneTab: "stmt", doneQ: "", doneChip: "", depQ: "", depCorp: "", depFrom: "", depTo: "", autoRunUser: "", acked: {}, ackedFor: "", wmDefault: false, costs: [], costSel: "", costQ: "", costChip: "", costHidden: false, costDraft: null, retention: { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0, tax_gate_on: 1, tax_gate_from: 0 }, giftArchive: [], retLog: [], retPreview: null, retArch: null, retIncl: false, gifts: [], giftRules: [], giftTab: "dash", giftId: "", giftQ: "", giftF: { status: "", team: "", reason: "", chip: "", agent: "" }, giftStaged: null, giftWm: false, agents: [], agMode: "team", vq: "", logQ: "", gmEdit: "", caps: {}, nwLog: [], calMonth: "", calPartner: "", calDate: "", calOpen: false, calLayers: { dun: true, plan: true, pay: false }, alertRules: [], alertUser: "", alertDelay: null, alertToast: [], alertMore: 0, snooze: {}, dunning: [], dunSel: "", dunQ: "", dunChip: "", dunSort: "gap", dunHidden: false, dunDraft: null, plans: [], planCfg: { maxDays: 30, maxExt: 1 }, planDraft: null, reqCtx: null, noticeOpen: false, bellOpen: false, bellAll: false, legalEditOK: false, editEv: 0, tf: { status: "", q: "" }, phoneOK: false, aging: 30, dirty: false };
+  f: { q: "", status: "", tax: "", legal: "", open: false, lp: "", lk: "" }, from: "overview", notes: {}, notesOK: false, noteDraft: {}, noteExp: {}, subStat: null, subLog: [], subServerOK: false, keepSub: true, normalLines: [], normalOK: false, lgPanel: null, grpMode: true, grpOpen: {}, scope: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true }, perm: { legalView: "all", dunUse: "action", planUse: "action", depView: "action", giftView: "all", partnerView: "all", logView: "all", doneView: "all", costView: "all", giftPays: "all", taxUse: "action", suitView: "action", alertView: "all", giftAgents: "all", giftProofs: "all", giftDone: "all", giftImport: "action", giftExport: "all", giftPayInput: "action", giftReveal: "salesall", giftNote: "salesall" }, corps: [], deposits: [], summaries: [], delLog: [], delCfg: { on: false, days: 90, notice: 7, since: "", includeMissing: false, giftDays: 60 }, holds: [], demoOffset: 0, doneTab: "stmt", doneQ: "", doneChip: "", depQ: "", depCorp: "", depFrom: "", depTo: "", autoRunUser: "", acked: {}, ackedFor: "", wmDefault: false, costs: [], costSel: "", costQ: "", costChip: "", costHidden: false, costDraft: null, retention: { gift_done_days: 60, gift_keep_deposits: 1, deposit_keep_years: 0, stmt_done_days: 90, legal_after_years: 0, tax_gate_on: 1, tax_gate_from: 0 }, giftArchive: [], retLog: [], retPreview: null, retArch: null, retIncl: false, gifts: [], giftRules: [], giftTab: "dash", giftId: "", giftQ: "", giftF: { status: "", team: "", reason: "", chip: "", agent: "" }, giftStaged: null, giftWm: false, agents: [], agMode: "team", vq: "", logQ: "", gmEdit: "", caps: {}, nwLog: [], calMonth: "", calPartner: "", calDate: "", calOpen: false, calLayers: { dun: true, plan: true, pay: false }, alertRules: [], alertUser: "", alertDelay: null, alertToast: [], alertMore: 0, snooze: {}, dunning: [], dunSel: "", dunQ: "", dunChip: "", dunSort: "gap", dunHidden: false, dunDraft: null, plans: [], planCfg: { maxDays: 30, maxExt: 1 }, planDraft: null, reqCtx: null, noticeOpen: false, bellOpen: false, bellAll: false, legalEditOK: false, editEv: 0, tf: { status: "", q: "" }, phoneOK: false, aging: 30, dirty: false };
 try { S.aging = Number(localStorage.getItem("agingDays")) || 30; } catch (e) {}
 let API = null;
 const todayISO = () => { const d = new Date(); try { d.setDate(d.getDate() + (S.demoOffset || 0)); } catch (e) { /* 초기화 전 */ } return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
@@ -1424,10 +1424,10 @@ function makeDemoAPI(){
     async giftEdit(id, f){ if (!can.action()) throw new Error("고객 추가·수정은 관리자와 처리 담당만 할 수 있어요."); const g = gifts.find(x => x.id === id); if (!g || !g.manual) throw new Error("직접 입력한 건만 수정할 수 있어요."); Object.assign(g, f); const paid = g.pays.reduce((t, x) => t + Number(x.amount), 0); g.unrec = Math.max(0, g.need - paid); g.status = manualStatus(g); if (g.status !== "환수중") g.tag = ""; g.done_at = g.status === "환수중" ? "" : (g.done_at || todayISO()); },
     async giftDelete(id){ if (S.role !== "admin") throw new Error("삭제는 관리자만 할 수 있어요."); const i = gifts.findIndex(x => x.id === id); if (i < 0) throw new Error("건을 찾을 수 없어요."); if (!gifts[i].manual) throw new Error("직접 입력한 건만 삭제할 수 있어요."); gifts.splice(i, 1); },
     async giftSetLegal(id, key, status, memo){ if (!can.legalEdit()) throw new Error("법적 단계 변경은 환수관리팀과 관리자만 할 수 있어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.legal[key] = status; g.history.unshift({ at: todayISO(), stage: key, status, memo: memo || "", by: S.user.email, dept: (S.member && S.member.dept) || "" }); },
-    async giftAddProof(id, p){ if (!can.action()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.proofs = g.proofs || []; g.proofs.unshift({ id: ++pfid, date: p.date, kind: p.kind, memo: p.memo || "", name: p.name, mime: p.mime, size: p.size, data: p.data, by: S.user.email, dept: (S.member && S.member.dept) || "", at: todayISO() }); },
+    async giftAddProof(id, p){ if (!can.giftNote()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.proofs = g.proofs || []; g.proofs.unshift({ id: ++pfid, date: p.date, kind: p.kind, memo: p.memo || "", name: p.name, mime: p.mime, size: p.size, data: p.data, by: S.user.email, dept: (S.member && S.member.dept) || "", at: todayISO() }); },
     async giftDeleteProof(pid){ if (S.role !== "admin") throw new Error("증빙 삭제는 관리자만 할 수 있어요."); gifts.forEach(g => { const i = (g.proofs || []).findIndex(x => x.id === pid); if (i >= 0) g.proofs.splice(i, 1); }); },
     async giftProofData(pid){ for (const g of gifts){ const p = (g.proofs || []).find(x => x.id === pid); if (p) return p.data; } return ""; },
-    async giftAddContact(id, c){ if (!can.action()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.contacts.unshift(Object.assign({ by: S.user.email, dept: (S.member && S.member.dept) || "" }, c)); },
+    async giftAddContact(id, c){ if (!can.giftNote()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.contacts.unshift(Object.assign({ by: S.user.email, dept: (S.member && S.member.dept) || "" }, c)); },
     async giftAddPay(id, p){ if (!can.action()) throw new Error("등록 권한이 없어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); g.pays.unshift(Object.assign({ by: S.user.email, dept: (S.member && S.member.dept) || "" }, p)); if (g.manual){ const paid = g.pays.reduce((t, x) => t + Number(x.amount), 0); g.unrec = Math.max(0, g.need - paid); if (g.unrec === 0 && g.status === "환수중"){ g.status = "환수완료"; g.tag = ""; g.done_at = todayISO(); } } else { const amt = Number(p.amount); g.unrec = Math.max(0, Number(g.unrec) - amt); g.app_adj = (g.app_adj || 0) + amt; if (g.unrec === 0 && g.status === "환수중"){ g.status = "환수완료"; g.tag = ""; g.done_at = todayISO(); } } if (g.unrec > 0 && g.status === "환수중" && !g.tag) g.tag = "분할납부중"; },
     async giftDeletePay(id, ref){
       if (S.role !== "admin") throw new Error("입금 기록 삭제는 관리자만 할 수 있어요."); const g = gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요.");
@@ -3062,12 +3062,12 @@ async function v17Act(a, el){
     case "giftauditxl": { if (!S.giftAudit){ return true; } if (!window.XLSX){ toast("엑셀 라이브러리를 불러오지 못했어요.", true); return true; } xlSave(giftAuditBook(S.giftAudit), "고객환수_서버대조_" + todayISO() + ".xlsx"); toast("대조 결과 엑셀을 만들었어요."); return true; }
     case "giftreveal": {
       const g = S.gifts.find(x => x.id === d.id); if (!g || !can.giftReveal(g)){ toast("이 고객의 마스킹 해제 권한이 없어요.", true); return true; }
-      const sel = $("#grevmin"), m = sel ? Number(sel.value) : S.giftRevMin; S.giftRevMin = [1, 2, 5].includes(m) ? m : 2; el.disabled = true;
-      try { await API.giftRevealLog(g.id, S.giftRevMin); } catch (e) { el.disabled = false; toast(e.message, true); return true; }
-      S.giftRev = S.giftRev || {}; S.giftRev[g.id] = Date.now() + S.giftRevMin * 60000; el.disabled = false; renderTab();
-      toast("실제 이름·연락처를 " + S.giftRevMin + "분 동안 보여 드려요. 열람 기록이 남아요."); return true;
+      el.disabled = true; let res;
+      try { res = await API.giftReveal(g.id); } catch (e) { el.disabled = false; toast(e.message, true); return true; }
+      S.giftPiiTmp = S.giftPiiTmp || {}; S.giftPiiTmp[g.id] = res; S.giftRev = S.giftRev || {}; S.giftRev[g.id] = Date.now() + 5 * 60000; el.disabled = false; renderTab();
+      toast("실제 이름·연락처를 5분 동안 보여 드려요. 열람 기록이 남아요."); return true;
     }
-    case "gifthide": { if (S.giftRev) delete S.giftRev[d.id]; renderTab(); return true; }
+    case "gifthide": { if (S.giftRev) delete S.giftRev[d.id]; if (S.giftPiiTmp) delete S.giftPiiTmp[d.id]; renderTab(); return true; }
     case "vaultbulkhelp": openModal('<h3 style="margin:0 0 8px">서류 폴더 만드는 방법</h3><div class="muted small" style="margin-bottom:8px">폴더를 올리면 <b>폴더 이름으로 업체</b>를, <b>파일 이름으로 서류 종류</b>를 알아서 나눠요. 올리기 전에 미리보기에서 바꿀 수 있어요.</div><pre class="vault-tree">서류모음/                  ← 이 폴더를 올려요\n├─ 가나다통신/             ← 업체 이름 (앱의 업체 이름과 같게)\n│   ├─ 사업자등록증.pdf    ← 사업자 · 등록증\n│   ├─ 신분증.jpg          ← 신분증 · 주민 · 운전면허 · 여권\n│   ├─ 통장사본.png        ← 통장 · 계좌\n│   └─ 계약서.pdf          ← 그 밖의 파일은 기타 서류\n└─ 라마바상사/\n    └─ 사업자등록증.png</pre><div class="muted small"><b>필수 서류</b> — 세금계산서 업체(정발행·역발행): 사업자등록증 · 신분증 · 통장 사본 3종 / 원천세 업체: 신분증 · 통장 사본 2종<br>· 이미지(png·jpg·gif·webp)와 PDF만 올라가요 (파일당 12MB 이하)<br>· 같은 종류가 이미 있으면 새 파일로 <b>교체</b>돼요<br>· 한 업체만 올릴 때는 그 업체를 열어 <b>[폴더 올리기]</b>를 누르면 폴더 이름과 상관없이 그 업체로 들어가요<br>· 신분증은 <b>주민등록번호 뒷자리를 가린 사본</b>으로 올려 주세요</div><div style="margin-top:12px"><button class="btn-main" data-act="vaultdocclose">닫기</button></div>'); return true;
     case "vaultbulkset": vaultBulkSet(Number(d.bi), d.f, d.v); return true;
     case "vaultbulkcancel": S.vaultBulk = null; closeModal(); return true;
@@ -3269,10 +3269,11 @@ const PERM_ITEMS = [
   ["dunUse", "업체 독촉증빙 사용", PERM_ACT3, "use"],
   ["planUse", "상환 약정 등록·수정", PERM_ACT3, "use"],
   ["taxUse", "세금계산서 상태 변경", PERM_ACT3, "use"],
-  ["giftReveal", "고객 이름·연락처 마스킹 해제", [["action", "관리자·처리 담당"], ["admin", "관리자만"]], "use"],
+  ["giftReveal", "고객 이름·연락처 마스킹 해제 (5분)", [["action", "관리자·처리 담당"], ["admin", "관리자만"], ["salesall", "관리자·처리 담당 + 영업자 계정 (모든 고객)"]], "use"],
+  ["giftNote", "연락 기록 · 증빙 이미지 입력", [["action", "관리자·처리 담당"], ["admin", "관리자만"], ["salesall", "관리자·처리 담당 + 영업자 계정 (모든 고객)"]], "use"],
   ["giftPayInput", "고객 입금 기록 입력 (분할 입금 포함)", [["action", "관리자·처리 담당"], ["admin", "관리자만"], ["salesall", "관리자·처리 담당 + 영업자 계정 (모든 고객)"], ["all", "로그인한 모두 (열람 계정 포함)"]], "use"]
 ];
-const PERM_DEFAULT = { partnerView: "all", alertView: "all", logView: "all", doneView: "all", legalView: "all", costView: "all", depView: "action", giftView: "all", giftAgents: "all", giftPays: "all", giftProofs: "all", giftDone: "all", giftImport: "action", suitView: "action", giftExport: "all", dunUse: "action", planUse: "action", taxUse: "action", giftReveal: "action", giftPayInput: "action" };
+const PERM_DEFAULT = { partnerView: "all", alertView: "all", logView: "all", doneView: "all", legalView: "all", costView: "all", depView: "action", giftView: "all", giftAgents: "all", giftPays: "all", giftProofs: "all", giftDone: "all", giftImport: "action", suitView: "action", giftExport: "all", dunUse: "action", planUse: "action", taxUse: "action", giftReveal: "salesall", giftNote: "salesall", giftPayInput: "action" };
 const PERM_RANK = { all: 0, nosales: 1, action: 2, restricted: 2, salesall: 2.2, actionns: 2.5, admin: 3 };
 const SCOPE_PRESETS = { now: { cal: true }, base: { cal: true, normal: true, legal: true, alerts: true }, all: { cal: true, alerts: true, normal: true, subvault: true, phone: true, legal: true, dun: true, plans: true, completed: true, deposits: true, autodel: true, legalcost: true, webmiss: true, giftclaw: true } };
 
@@ -3871,7 +3872,7 @@ async function giftHandleFile(file){
 }
 /* ---------- 건 상세 ---------- */
 function giftDetailBase(g){
-  const edit = can.legalEdit(), act = can.action(), r = giftRule(g), paid = giftPaid(g), T = todayISO();
+  const edit = can.legalEdit(), act = can.giftNote(), r = giftRule(g), paid = giftPaid(g), T = todayISO();
   const rule = r.state === "ok" ? '<span class="badge b-green">규칙 일치</span> 규칙 ' + r.rule.rate + "% (" + esc(r.rule.reason === "*" ? "모든 사유" : r.rule.reason) + ", " + r.rule.maxDays + "일 이내)" : r.state === "diff" ? '<span class="badge b-red">금액 불일치</span> 규칙대로 계산하면 <b>' + won(r.expect) + "</b>인데 파일은 " + won(g.need) + "이에요." : '<span class="badge b-amber">규칙 확인 필요</span> ' + esc(g.reason) + " · 개통 후 " + r.days + "일 건에 대한 환수율 규칙이 아직 없어요.";
   const info = (l, v) => '<div class="gi"><span class="muted small">' + l + "</span><br><b>" + v + "</b></div>";
   const steps = GIFT_STAGES.map(([k, label, opts], i) => { const cur = g.legal[k] || "선택안함", on = cur !== "선택안함", last = (g.history || []).find(h => h.stage === k);
@@ -3905,7 +3906,7 @@ function adminV22(){
 async function v22Act(a, el){
   const d = el.dataset;
   if (["giftlegal"].includes(a) && !can.legalEdit()){ toast("법적 단계 변경은 환수관리팀과 관리자만 할 수 있어요.", true); return true; }
-  if (a === "giftpay"){ const g0 = S.gifts.find(x => x.id === S.giftId); if (!g0 || !can.giftPayFor(g0)){ toast("이 건에는 입금 기록 권한이 없어요.", true); return true; } } else if (["giftcontact", "giftimportok"].includes(a) && !can.action()){ toast("등록 권한이 없어요.", true); return true; }
+  if (a === "giftpay"){ const g0 = S.gifts.find(x => x.id === S.giftId); if (!g0 || !can.giftPayFor(g0)){ toast("이 건에는 입금 기록 권한이 없어요.", true); return true; } } else if (["giftimportok"].includes(a) && !can.action()){ toast("등록 권한이 없어요.", true); return true; }
   switch (a){
     case "gifttab": S.giftTab = d.v; S.giftId = ""; renderTab(); return true;
     case "giftgo": S.giftTab = "dash"; S.giftId = ""; go("gift"); return true;
@@ -3926,6 +3927,7 @@ async function v22Act(a, el){
       await API.giftSetLegal(g.id, d.s, val, ($("#gmemo") && $("#gmemo").value || "").trim()); await reload(); renderTab(); toast("법적 단계를 바꾸고 이력에 기록했어요."); return true;
     }
     case "giftcontact": {
+      if (!can.giftNote()){ toast("연락 기록 권한이 없어요.", true); return true; }
       const g = S.gifts.find(x => x.id === S.giftId); if (!g) return true; const date = $("#gcdate").value; if (!date){ toast("날짜를 입력하세요.", true); return true; }
       await API.giftAddContact(g.id, { date, method: $("#gcmethod").value, promise: $("#gcprom").value || "", memo: ($("#gcmemo").value || "").trim() }); await reload(); renderTab(); toast("연락 기록을 추가했어요."); return true;
     }
@@ -5042,7 +5044,7 @@ function giftProofsTable(list){
 }
 const proofImg = p => (p.data || (S.proofCache && S.proofCache[p.id])) ? '<img src="' + (p.data || S.proofCache[p.id]) + '" alt="' + esc(p.kind + " 증빙") + '">' : '<span class="muted small">불러오는 중…</span>';
 function giftProofCard(g){
-  const act = can.action(), list = g.proofs || [], adm = S.role === "admin";
+  const act = can.giftNote(), list = g.proofs || [], adm = S.role === "admin";
   return '<div class="card form" style="margin-top:12px"><b>증빙 이미지</b> <span class="muted small">고객에게 안내했다는 증빙 (문자·통화 화면, 내용증명 영수증 등). 고객 개인정보가 보이면 가려서 올려 주세요.</span>' +
     (act ? '<div class="grid-f" style="margin-top:10px"><div><label class="f" for="gpffile">이미지 (여러 장 가능)</label><input type="file" id="gpffile" accept="image/*" multiple></div><div><label class="f" for="gpfkind">종류</label><select id="gpfkind">' + PROOF_KINDS.map(k => "<option>" + k + "</option>").join("") + '</select></div><div><label class="f" for="gpfdate">날짜</label><input type="date" id="gpfdate" value="' + todayISO() + '"></div></div><input type="text" id="gpfmemo" maxlength="200" placeholder="메모 (선택, 개인정보는 적지 마세요)" style="width:100%;margin-top:8px"><div class="row" style="margin-top:8px;justify-content:space-between;flex-wrap:wrap"><span class="muted small">한 번에 5장 · 고객당 30장까지 · 사진은 올릴 때 자동으로 줄여요</span><button class="btn-main" style="height:42px" data-act="giftproofadd">이미지 첨부</button></div>' : "") +
     (list.length ? '<div class="pgrid">' + list.map(p => '<div class="pcard"><button class="pthumb" data-act="giftproofview" data-id="' + p.id + '" aria-label="' + esc(p.kind + " " + p.date + " 크게 보기") + '"><span class="pimg" data-pid="' + p.id + '">' + proofImg(p) + '</span></button><div class="pmeta"><b>' + esc(p.kind) + '</b> <span class="muted small">' + esc(p.date) + '</span><br><span class="small">' + esc(p.memo || "") + '</span><br><span class="muted small">' + esc(p.name) + " · " + sizeKB(p.size) + " · " + esc(p.dept || "") + " " + esc(uid(p.by || "")) + "</span></div>" + (adm ? '<button class="al-x" data-act="giftproofdel" data-id="' + p.id + '" aria-label="증빙 삭제" title="삭제(관리자)">×</button>' : "") + "</div>").join("") + "</div>" : '<p class="muted small" style="margin:10px 0 0">아직 첨부한 증빙이 없어요.</p>') + "</div>";
@@ -5073,7 +5075,7 @@ async function v49Act(a, el){
       await API.giftSetLegal(g.id, d.s, v, (($("#glgmemo") || {}).value || "").trim()); await reload(); renderTab(); toast("법적 단계를 바꾸고 이력에 기록했어요."); return true;
     }
     if (a === "giftproofadd"){
-      if (!can.action()){ toast("등록 권한이 없어요.", true); return true; }
+      if (!can.giftNote()){ toast("증빙 등록 권한이 없어요.", true); return true; }
       const g = S.gifts.find(x => x.id === S.giftId); if (!g) return true;
       const inp = $("#gpffile"), files = Array.from((inp && inp.files) || []);
       if (!files.length){ toast("올릴 이미지를 먼저 골라 주세요.", true); return true; }
@@ -5269,7 +5271,7 @@ function vLogGrouped(){
 const vLogFlat = vLog;
 vLog = () => S.logFlat ? vLogFlat().replace('<div class="row"><select id="lp">', '<div class="row"><button class="btn-line btn-small" data-act="logflat">업체별로 묶어 보기</button><select id="lp">') : vLogGrouped();
 /* ---------- 승인 범위: 실제로 저장하고 모든 사용자에게 적용 ---------- */
-const LIVE_SCOPE = ["cal", "normal", "subvault", "phone", "legal", "completed", "deposits", "legalcost", "webmiss", "giftclaw", "alerts", "dun", "plans", "autodel"], LIVE_PERM = ["legalView", "depView", "giftView", "dunUse", "planUse", "partnerView", "logView", "doneView", "costView", "giftPays", "taxUse", "suitView", "alertView", "giftAgents", "giftProofs", "giftDone", "giftImport", "giftExport", "giftPayInput", "giftReveal"];
+const LIVE_SCOPE = ["cal", "normal", "subvault", "phone", "legal", "completed", "deposits", "legalcost", "webmiss", "giftclaw", "alerts", "dun", "plans", "autodel"], LIVE_PERM = ["legalView", "depView", "giftView", "dunUse", "planUse", "partnerView", "logView", "doneView", "costView", "giftPays", "taxUse", "suitView", "alertView", "giftAgents", "giftProofs", "giftDone", "giftImport", "giftExport", "giftPayInput", "giftReveal", "giftNote"];
 const scopeRows = () => { const o = {}; SCOPE_ITEMS.forEach(x => { o["scope_" + x[0]] = S.scope[x[0]] ? 1 : 0; }); PERM_ITEMS.forEach(x => { o["perm_" + x[0]] = Math.max(0, x[2].findIndex(op => op[0] === S.perm[x[0]])); }); return o; };
 function applyScopeFromRetention(){
   const r = S.retention || {};
@@ -6618,22 +6620,25 @@ const agentClean = s => String(s == null ? "" : s).replace(/\s*\((?:[^()]|\([^()
 /* =====================================================================
    v111: 고객 개인정보 기본 가림 + 눈 버튼으로 잠시 해제(열람 기록) · 고객 ID(파일 맨 앞 열 *ID) 표시
    ===================================================================== */
-S.giftRev = {}; S.giftRevMin = 2;
-const giftRevealed = g => !!(S.giftRev && S.giftRev[g.id] && S.giftRev[g.id] > Date.now());
-const gNm = g => (giftRevealed(g) && g.pii_name) ? g.pii_name : g.name_mask;
-const gPh = g => (giftRevealed(g) && g.pii_name) ? (g.pii_phone || g.phone_mask) : g.phone_mask;
+S.giftRev = {}; S.giftPiiTmp = {}; S.giftRevMin = 5;
+const giftRevealed = g => !!(g.status === "환수중" && !g.pii_purged && S.giftRev && S.giftRev[g.id] && S.giftRev[g.id] > Date.now());
+const gNm = g => (giftRevealed(g) && giftPiiName(g)) ? giftPiiName(g) : g.name_mask;
+const gPh = g => (giftRevealed(g) && giftPiiName(g)) ? (giftPiiPhone(g) || g.phone_mask) : g.phone_mask;
 const gId = g => suitSrcOf(g);
-can.giftReveal = g => !!g && !!g.pii && (S.role === "admin" || (S.role === "editor" && ((S.perm && S.perm.giftReveal) || "action") !== "admin"));
-const giftEyeBtn = g => !can.giftReveal(g) ? "" : giftRevealed(g) ? '<button class="lnk gl-eye on" data-act="gifthide" data-id="' + esc(g.id) + '" title="다시 가리기" aria-label="다시 가리기">' + ico("eyeoff", 15) + "</button>" : '<button class="lnk gl-eye" data-act="giftreveal" data-id="' + esc(g.id) + '" title="마스킹 해제 (' + S.giftRevMin + '분)" aria-label="마스킹 해제">' + ico("eye", 15) + "</button>";
+can.giftReveal = g => { if (!g || g.status !== "환수중" || g.pii_purged) return false; const v = (S.perm && S.perm.giftReveal) || "salesall"; if (S.role === "admin") return true; if (S.role === "editor") return v !== "admin"; return !!S.role && v === "salesall" && isSales(); };
+can.giftNote = () => { const v = (S.perm && S.perm.giftNote) || "salesall"; if (S.role === "admin") return true; if (S.role === "editor") return v !== "admin"; return !!S.role && v === "salesall" && isSales(); };
+const giftPiiName = g => g.pii_name || (S.giftPiiTmp && S.giftPiiTmp[g.id] && S.giftPiiTmp[g.id].name) || "";
+const giftPiiPhone = g => g.pii_name ? (g.pii_phone || "") : ((S.giftPiiTmp && S.giftPiiTmp[g.id] && S.giftPiiTmp[g.id].phone) || "");
+const giftEyeBtn = g => !can.giftReveal(g) ? "" : giftRevealed(g) ? '<button class="lnk gl-eye on" data-act="gifthide" data-id="' + esc(g.id) + '" title="다시 가리기" aria-label="다시 가리기">' + ico("eyeoff", 15) + "</button>" : '<button class="lnk gl-eye" data-act="giftreveal" data-id="' + esc(g.id) + '" title="마스킹 해제 (5분)" aria-label="마스킹 해제">' + ico("eye", 15) + "</button>";
 const giftIdLine = g => gId(g) ? '<div class="muted small gl-id" title="고객 ID (어드민 파일 맨 앞 열)">' + esc(gId(g)) + "</div>" : "";
 function giftRevealCtl(g){
   if (!can.giftReveal(g)) return g.status === "환수중" ? '<span class="muted small">이름·연락처는 가려서 보여요</span>' : "";
-  if (giftRevealed(g)){ const t = new Date(S.giftRev[g.id]); return '<span class="badge b-amber">실제 정보 표시 중 · ' + pad2(t.getHours()) + ":" + pad2(t.getMinutes()) + ':' + pad2(t.getSeconds()) + '까지</span> <button class="btn-line btn-small" data-act="gifthide" data-id="' + esc(g.id) + '">다시 가리기</button>'; }
-  return '<span class="gl-revctl"><select id="grevmin" aria-label="해제 시간">' + [1, 2, 5].map(m => '<option value="' + m + '"' + (m === S.giftRevMin ? " selected" : "") + ">" + m + "분</option>").join("") + '</select> <button class="btn-line btn-small" data-act="giftreveal" data-id="' + esc(g.id) + '">' + ico("eye", 15) + " 마스킹 해제</button></span>";
+  if (giftRevealed(g)){ const t = new Date(S.giftRev[g.id]); return '<span class="badge b-amber">실제 정보 표시 중 · ' + pad2(t.getHours()) + ":" + pad2(t.getMinutes()) + ":" + pad2(t.getSeconds()) + '까지</span> <button class="btn-line btn-small" data-act="gifthide" data-id="' + esc(g.id) + '">다시 가리기</button>'; }
+  return '<button class="btn-line btn-small" data-act="giftreveal" data-id="' + esc(g.id) + '">' + ico("eye", 15) + " 마스킹 해제 (5분)</button>";
 }
-function giftRevTick(){ const r = S.giftRev || {}, now = Date.now(); let ch = false; Object.keys(r).forEach(k => { if (r[k] <= now){ delete r[k]; ch = true; } }); if (ch && S.tab === "gift") renderTab(); }
+function giftRevTick(){ const r = S.giftRev || {}, now = Date.now(); let ch = false; Object.keys(r).forEach(k => { if (r[k] <= now){ delete r[k]; if (S.giftPiiTmp) delete S.giftPiiTmp[k]; ch = true; } }); if (ch && S.tab === "gift") renderTab(); }
 if (typeof setInterval === "function") setInterval(giftRevTick, 3000);
-{ const _rt3 = renderTab; renderTab = function(){ if (S.tab !== "gift" && S.giftRev && Object.keys(S.giftRev).length) S.giftRev = {}; return _rt3.apply(this, arguments); }; }
+{ const _rt3 = renderTab; renderTab = function(){ if (S.tab !== "gift" && S.giftRev && Object.keys(S.giftRev).length){ S.giftRev = {}; S.giftPiiTmp = {}; } return _rt3.apply(this, arguments); }; }
 const DEMO_PIILOG = []; S.giftPiiLog = DEMO_PIILOG;
 { const _md4 = makeDemoAPI; makeDemoAPI = function(){ const a = _md4.apply(this, arguments); a.giftRevealLog = async (id, minutes) => { DEMO_PIILOG.unshift({ id: DEMO_PIILOG.length + 1, at: new Date().toISOString(), by_email: S.user.email, gift_id: id, minutes }); }; return a; }; }
 { const _ml4 = makeLiveAPI; makeLiveAPI = function(){ const a = _ml4.apply(this, arguments), ol4 = a.load;
@@ -6648,6 +6653,25 @@ function adminPiiLog(){
   const rows = log.slice(0, 100).map(x => { const g = byId.get(x.gift_id), t = new Date(x.at); return "<tr><td class=\"l nw\">" + (isNaN(t) ? "" : pad2(t.getMonth() + 1) + "." + pad2(t.getDate()) + " " + pad2(t.getHours()) + ":" + pad2(t.getMinutes())) + "</td><td class=\"l\">" + esc(uid(x.by_email || "")) + "</td><td class=\"l\">" + (g ? "<b>" + esc(g.name_mask) + '</b> <span class="muted small">' + esc(g.svc_no || "") + "</span>" : '<span class="muted">' + esc(x.gift_id) + "</span>") + "</td><td>" + esc(x.minutes) + "분</td></tr>"; }).join("");
   return '<div class="sec">고객 정보 열람 기록</div><div class="card form"><p class="muted small" style="margin:0 0 8px">고객 이름·연락처의 마스킹을 해제해서 본 기록이에요 (누가 · 언제 · 어떤 고객을 · 몇 분). 최근 100건만 보여요. 총 ' + fmt(log.length) + '건.</p>' + (rows ? '<div class="tw"><table style="min-width:520px"><thead><tr><th class="l">시각</th><th class="l">계정</th><th class="l">고객</th><th>시간</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<div class="muted">아직 열람 기록이 없어요.</div>') + "</div>";
 }
+
+/* =====================================================================
+   v112: 영업자 계정도 마스킹 해제(모든 고객, 5분 고정) · 연락 기록 · 증빙 입력 (서버 설정 23번)
+   ===================================================================== */
+{ const _md5 = makeDemoAPI; makeDemoAPI = function(){ const a = _md5.apply(this, arguments);
+    a.giftReveal = async id => { const g = S.gifts.find(x => x.id === id); if (!g) throw new Error("건을 찾을 수 없어요."); const p = g.pii_name ? { name_full: g.pii_name, phone_full: g.pii_phone || "" } : demoPiiOf(g); if (!p) throw new Error("이 고객의 실제 정보가 없어요."); await a.giftRevealLog(id, 5); return { name: p.name_full, phone: p.phone_full || "" }; };
+    return a; }; }
+{ const _ml5 = makeLiveAPI; makeLiveAPI = function(){ const a = _ml5.apply(this, arguments), oc = a.giftAddContact, op = a.giftAddProof;
+    const friendly = e => { const m = String((e && e.message) || ""); return /row-level security|violates|42501/i.test(m) ? new Error("권한이 없어요. 관리자가 '연락 기록 · 증빙 이미지 입력' 권한을 닫아 뒀거나, 서버 설정 23번이 아직 안 돼 있어요.") : e; };
+    a.giftAddContact = async function(){ try { return await oc.apply(this, arguments); } catch (e) { throw friendly(e); } };
+    a.giftAddProof = async function(){ try { return await op.apply(this, arguments); } catch (e) { throw friendly(e); } };
+    a.giftReveal = async id => {
+      const r = await S.sb.rpc("gift_reveal", { p_gift: id, p_minutes: 5 });
+      if (!r.error){ const row = Array.isArray(r.data) ? r.data[0] : r.data; if (!row) throw new Error("이 고객의 실제 정보가 없어요."); S.giftPiiLog = S.giftPiiLog || []; S.giftPiiLog.unshift({ id: Date.now(), at: new Date().toISOString(), by_email: S.user.email, gift_id: id, minutes: 5 }); return { name: row.name_full || "", phone: row.phone_full || "" }; }
+      const msg = String(r.error.message || "");
+      if (/gift_reveal|schema cache|PGRST202|could not find/i.test(msg)){ const g = S.gifts.find(x => x.id === id); if (g && g.pii_name){ await a.giftRevealLog(id, 5); return { name: g.pii_name, phone: g.pii_phone || "" }; } throw new Error("영업자 계정의 마스킹 해제는 서버 설정 23번이 필요해요. 관리자에게 알려 주세요."); }
+      throw new Error(msg || "마스킹을 해제하지 못했어요.");
+    };
+    return a; }; }
 
 boot();
 
