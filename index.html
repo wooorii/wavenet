@@ -1617,10 +1617,10 @@ function makeLiveAPI(){
       const [tx, tl] = await Promise.all([fetchOptional("tax_status", "partner"), fetchOptional("tax_status_log")]);
       const legalAllowed = S.role === "admin" || (S.role === "editor" && S.member && S.member.dept === CONFIG.LEGAL_DEPT);
       const [lc, le] = legalAllowed ? await Promise.all([fetchOptional("legal_cases"), fetchOptional("legal_events")]) : [{ ok: true, data: [] }, { ok: true, data: [] }];
-      const ph = await S.sb.from("clawback_lines").select("phone_mask").limit(1);
+      const ph = await probeCol("clawback_lines", "phone_mask");
       const nt = await fetchOptional("partner_notes"), notes = {};
       nt.data.forEach(n => { (notes[n.partner] = notes[n.partner] || []).push({ id: n.id, body: n.body, dept: n.dept || "", by: n.created_by || "", at: n.created_at, to_dept: n.to_dept || undefined, req_status: n.req_status || undefined, due: n.due || "", status_dept: n.status_dept || "", status_by: n.status_by || "", status_at: n.status_at || "" }); });
-      const ee = legalAllowed && le.ok ? await S.sb.from("legal_events").select("edited_at").limit(1) : null;
+      const ee = legalAllowed && le.ok ? await probeCol("legal_events", "edited_at") : null;
       let subServerOK = false, subStat = null, subLog = [];
       if (CONFIG.SUB_MODE === "server" && S.role === "admin"){
         try {
@@ -2934,7 +2934,7 @@ async function v17Act(a, el){
       const toActive = to.startsWith("환수중"), fromActive = g.status === "환수중";
       if (!confirm("상태를 '" + cur + "' → '" + to + "'(으)로 바꿀까요?\n" + (toActive ? (fromActive ? "" : "환수중으로 돌아가요. 이전에 가려진 이름·연락처의 원문은 이미 지워져서 가려진 채로 보여요. 이어서 원문을 다시 입력할 수 있어요.") : (fromActive ? "이름·연락처가 가림 규칙(이름 가운데, 연락처 끝 4자리)으로 바뀌고 원문은 지워져요. " : "") + (g.unrec > 0 && to === "환수완료" ? "미환수 금액 " + won(g.unrec) + "이 남아 있어요. " : "")) + (g.manual ? "" : "\n※ 파일로 가져온 고객은 파일을 다시 올리면 파일의 상태로 맞춰져요."))) return true;
       let pii = null; if (toActive && !g.pii && CONFIG.PII_ACTIVE !== false){ const nm = String(prompt("가림 없이 보관하려면 고객 이름을 입력하세요. (비우면 가려진 채로 둬요)") || "").trim(); if (nm){ const ph = String(prompt("연락처를 입력하세요. (선택)") || "").trim(); pii = { name_full: nm, phone_full: ph }; } }
-      await API.giftSetStatus(g.id, to, pii); await reload(); renderTab(); toast("상태를 '" + to + "'(으)로 바꿨어요." + (toActive ? "" : " 이름·연락처는 가림 규칙이 적용돼요.")); return true;
+      await API.giftSetStatus(g.id, to, pii); await reloadGifts([g.id]); renderTab(); toast("상태를 '" + to + "'(으)로 바꿨어요." + (toActive ? "" : " 이름·연락처는 가림 규칙이 적용돼요.")); return true;
     }
     case "vaultunlock": {
       const V = S.vault, now = Date.now(); if (V.lockUntil > now){ toast("잠시 뒤에 다시 시도하세요. (" + Math.ceil((V.lockUntil - now) / 1000) + "초)", true); return true; }
@@ -3135,9 +3135,9 @@ async function v17Act(a, el){
       const mp = S.memoPanel, ta = $("#memotext"), text = String((ta && ta.value) || "").trim(); if (!mp) return true;
       if (!can.action()){ toast("메모 작성은 환수관리팀과 관리자만 할 수 있어요.", true); return true; }
       if (!text){ toast("메모 내용을 입력하세요.", true); return true; }
-      await API.addMemo(mp.scope, mp.key, text); await reload(); renderTab(); toast("메모를 추가했어요."); return true;
+      await API.addMemo(mp.scope, mp.key, text); await (mp.scope === "gift" ? reloadGifts([mp.key]) : reload()); renderTab(); toast("메모를 추가했어요."); return true;
     }
-    case "memodel": { if (!confirm("이 메모를 삭제할까요?")) return true; await API.deleteMemo(Number(d.id)); await reload(); renderTab(); toast("메모를 삭제했어요."); return true; }
+    case "memodel": { if (!confirm("이 메모를 삭제할까요?")) return true; const mm0 = S.memos.find(x => x.id === Number(d.id)); await API.deleteMemo(Number(d.id)); await (mm0 && mm0.scope === "gift" ? reloadGifts([mm0.key]) : reload()); renderTab(); toast("메모를 삭제했어요."); return true; }
     case "lgopen": S.suitSel = ""; S.memoPanel = null; S.lgPanel = { partner: d.p, date: d.d }; S.editEv = 0; renderTab(); return true;
     case "lgclose": S.lgPanel = null; renderTab(); return true;
     case "lgreg": { await API.legalCreate(d.p, d.d, ($("#lgreason") || {}).value || "장기 지체", todayISO()); await reload(); renderTab(); toast("법률진행에 등록했어요."); return true; }
@@ -3703,7 +3703,7 @@ async function readTextSmart(file){
   const buf = await file.arrayBuffer();
   try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { try { return new TextDecoder("euc-kr").decode(buf); } catch (e2) { return new TextDecoder("utf-8").decode(buf); } }
 }
-const gnorm = s => String(s == null ? "" : s).replace(/[\s*]/g, "");
+const gnorm = s => String(s == null ? "" : s).replace(/[\s*\uFEFF\u200B\u200C\u200D\u2060]/g, "");
 
 /* ---------- 읽은 행 → 건 (이름·연락처는 가려서, 가입서비스번호는 그대로) ---------- */
 function giftHash(s){
@@ -3727,15 +3727,15 @@ function giftParse(rows){
   if (!rows.length){ out.errors.push("빈 파일이에요."); return out; }
   const head = rows[0].map(gnorm), idx = {};
   Object.keys(GIFT_COLS).forEach(k => { const j = head.findIndex(h => GIFT_COLS[k].includes(h)); if (j >= 0) idx[k] = j; });
-  out.missing = GIFT_REQ.filter(k => idx[k] == null).map(k => GIFT_LABEL[k]);
-  if (out.missing.length){ out.errors.push("필수 열이 없어요: " + out.missing.join(", ")); return out; }
+  out.missing = GIFT_REQ.filter(k => idx[k] == null).map(k => GIFT_LABEL[k]); out.idx = idx; out.head = rows[0];
+  if (out.missing.length){ const near = GIFT_REQ.filter(k => idx[k] == null).map(k => { const ln = gnorm(GIFT_LABEL[k]), c = rows[0].map(String).filter(h => { const n = gnorm(h); return n && (n.includes(ln) || ln.includes(n)); }).slice(0, 3); return GIFT_LABEL[k] + (c.length ? " (비슷한 머리글: " + c.join(", ") + ")" : ""); }); out.errors.push("필수 열이 없어요: " + near.join(", ") + ". 이 파일의 앞쪽 머리글: " + rows[0].slice(0, 8).map(h => String(h).trim()).filter(Boolean).join(" · ")); return out; }
   const cell = (r, k) => idx[k] == null ? "" : String(r[idx[k]] == null ? "" : r[idx[k]]).trim();
   const date = giftDateParse;
   const num = s => { let t = String(s == null ? "" : s).replace(/[,\s원₩￦$]/g, "").replace(/[−–—]/g, "-"); if (/^\(.+\)$/.test(t)) t = "-" + t.slice(1, -1); if (/^-+$/.test(t)) return 0; return t !== "" && isFinite(t) ? Math.round(Number(t)) : NaN; };
   const nk = s => String(s == null ? "" : s).replace(/[\s·.()\/_\-]/g, "");
   /* ID 열은 읽지 않아요. 상태·고객명이 있는 줄이 한 고객이고, 고객명 없이 입금내역만 있는 줄은 바로 위 고객의 입금 줄이에요. */
   const groups = []; let curG = null;
-  rows.slice(1).forEach((r, n) => { const line = n + 2; if (cell(r, "status") || cell(r, "name")){ curG = { line, r, extra: [] }; groups.push(curG); } else if (curG && (cell(r, "pamt") || cell(r, "pdate"))) curG.extra.push(r); });
+  rows.slice(1).forEach((r, n) => { const line = n + 2 + (rows.__off || 0); if (cell(r, "status") || cell(r, "name")){ curG = { line, r, extra: [] }; groups.push(curG); } else if (curG && (cell(r, "pamt") || cell(r, "pdate"))) curG.extra.push(r); });
   const bySrc = new Map(), looseQ = new Map(), tupleQ = new Map();
   S.gifts.forEach(g => { const k = [g.svc_no, g.open_date, g.occur_date, g.name_m || g.name_mask].join("|"); if (!tupleQ.has(k)) tupleQ.set(k, []); tupleQ.get(k).push(g); });
   S.gifts.forEach(g => { if (g.src_id) bySrc.set(String(g.src_id), g); if (!g.manual && (!g.open_date || !g.occur_date)){ const lk = [g.svc_no, g.name_mask, g.reason, g.need].join("|"); if (!looseQ.has(lk)) looseQ.set(lk, []); looseQ.get(lk).push(g); } });
@@ -3752,10 +3752,12 @@ function giftParse(rows){
     if (sm){ status = "환수중"; tag = sm[1].trim(); }
     const tm = cell(r, "team").match(/^(.*?)\s*\((.*)\)\s*$/), agent = agentClean(cell(r, "agent"));
     const f = { status, tag, name_mask: maskName(rawName, CONFIG.NAME_MASK), phone_mask: maskPhone(cell(r, "phone")), svc_no: cell(r, "svc"), open_date: date(cell(r, "open")), team: tm ? tm[1] : cell(r, "team"), team_code: tm ? tm[2] : "", agent, occur_date: date(cell(r, "occur")), reason: cell(r, "reason"), total: num(cell(r, "total")), adjust: num(cell(r, "adjust")), need: num(cell(r, "need")), unrec: NaN };
+    if (isNaN(f.adjust) && String(cell(r, "adjust")).trim() === "") f.adjust = 0;
     if (isNaN(f.total) && String(cell(r, "total")).trim() === "" && !isNaN(f.need) && !isNaN(f.adjust)){ f.total = f.need + f.adjust; it.warns.push("합계가 비어 있어 환수 필요 금액 + 조정금액으로 계산했어요"); }
+    if (isNaN(f.need) && String(cell(r, "need")).trim() === "" && !isNaN(f.total) && !isNaN(f.adjust)){ f.need = Math.max(0, f.total - f.adjust); it.warns.push("환수 필요 금액이 비어 있어 합계 − 조정금액으로 계산했어요"); }
     it.id = pre[gi].id;
     const bad = ["total", "adjust", "need"].filter(k => isNaN(f[k]));
-    if (bad.length){ it.error = "값을 읽지 못했어요: " + bad.map(k => { const nm = { total: "합계", adjust: "조정금액", need: "환수 필요 금액" }[k], rv = String(cell(r, k)).trim(); return nm + " (읽은 값: " + (rv === "" ? "빈 칸" : "\"" + rv.slice(0, 24) + "\"") + ")"; }).join(", "); it.kind = "error"; out.items.push(it); return; }
+    if (bad.length){ it.error = "값을 읽지 못했어요: " + bad.map(k => { const nm = { total: "합계", adjust: "조정금액", need: "환수 필요 금액" }[k], rv = String(cell(r, k)).trim(); return nm + " (읽은 값: " + (rv === "" ? "빈 칸" : "\"" + rv.slice(0, 24) + "\"") + ")"; }).join(", "); it.detail = bad.map(k => ({ key: k, label: GIFT_LABEL[k] || k, col: giftColLetter(idx[k]), header: String(rows[0][idx[k]] == null ? "" : rows[0][idx[k]]).trim(), raw: String(cell(r, k)) })); it.kind = "error"; out.items.push(it); return; }
     /* 입금내역: 이 줄 + 이어지는 줄 */
     const pf = num(cell(r, "paid")); f.paid_file = isNaN(pf) ? 0 : pf;
     f.name_full = status === "환수중" ? rawName : ""; f.phone_full = status === "환수중" ? cell(r, "phone") : "";
@@ -3864,26 +3866,75 @@ function giftDoneView(){
 }
 function giftImportView(){
   const st = S.giftStaged;
-  let h = '<div class="drop" id="giftdrop">고객 환수 파일(.csv 또는 .xlsx)을 여기에 끌어다 놓거나 눌러서 선택하세요<br><span class="muted small">파일 없이 한 건만 넣으려면 오른쪽 위의 [고객 추가]를 누르세요. 파일은 이 브라우저 안에서만 읽어요. 고객명·연락처는 가려서 저장하고, 주민번호 열이 있어도 읽지 않아요. ID 열은 읽지 않고, 고객명·가입서비스번호·개통일·발생일로 같은 고객을 찾아 갱신해요. 입금내역 열(입금일·입금액·통장 표시내용)이 있으면 입금 기록으로 함께 가져오고, 환수 필요 금액 − 입금액(합)으로 미환수 금액을 계산해 파일 값과 비교해요.</span><input type="file" id="giftfile" accept=".csv,.xlsx,.xls" style="display:none"></div>' +
+  let h = '<div class="drop" id="giftdrop">고객 환수 파일(.csv 또는 .xlsx)을 여기에 끌어다 놓거나 눌러서 선택하세요<br><span class="muted small">파일 없이 한 건만 넣으려면 오른쪽 위의 [고객 추가]를 누르세요. 파일은 이 브라우저 안에서만 읽어요. 고객명·연락처는 기본으로 가려서 보여 주고(환수중 고객 원문은 따로 보관), 주민번호 열이 있어도 읽지 않아요. 맨 앞 ID(*ID) 열을 고객 ID로 쓰고, 없으면 고객명·가입서비스번호·개통일·발생일로 같은 고객을 찾아 갱신해요. 입금내역 열(입금일·입금액·통장 표시내용)이 있으면 입금 기록으로 함께 가져오고, 환수 필요 금액 − 입금액(합)으로 미환수 금액을 계산해 파일 값과 비교해요.</span><input type="file" id="giftfile" accept=".csv,.xlsx,.xls" style="display:none"></div>' +
     (FEAT.webmiss ? '<label class="keepsub"><input type="checkbox" id="giftwm"' + (S.giftWm ? " checked" : "") + '> <span><b>웹 미존재 환수로 올리기</b><br><span class="muted small">어드민에서 삭제돼 이 앱에만 남는 건이라면 체크하세요. 새로 만드는 건에 "웹 미존재"가 표시돼요.</span></span></label>' : "");
   if (!st) return h + '<p class="muted small" style="margin-top:12px">법률 사건 파일(지급명령 진행 현황 엑셀)을 올려도 알아보고 자동으로 \'소송·집행\' 탭으로 보내요. 열 이름으로 읽기 때문에 열 순서가 달라도 돼요. 필수 열: ' + GIFT_REQ.map(k => GIFT_LABEL[k]).join(", ") + ". 내용증명·추심대행·형사고소 열은 있으면 새 건의 시작 값으로만 써요(앱에서 관리하는 법적 단계는 덮어쓰지 않아요).</p>";
-  if (st.error) return h + '<div class="card form"><b>' + esc(st.name) + '</b><p class="err" style="text-align:left">' + esc(st.error) + "</p></div>";
+  if (st.error) return h + '<div class="card form"><b>' + esc(st.name) + '</b><p class="err" style="text-align:left">' + esc(st.error) + "</p>" + giftDiagCard(st) + "</div>";
   const c = k => st.items.filter(i => i.kind === k).length, ok = st.items.filter(i => i.kind !== "error" && i.kind !== "same").length;
   const kindBadge = i => i.kind === "new" ? '<span class="badge b-green">신규</span>' : i.kind === "link" ? '<span class="badge b-sky">연결</span>' : i.kind === "changed" ? '<span class="badge b-sky">변경</span>' : i.kind === "same" ? '<span class="badge b-gray">동일</span>' : '<span class="badge b-red">오류</span>';
-  return h + '<div class="card form" style="margin-top:12px"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>' + esc(st.name) + " · " + st.items.length + '줄</b><span class="row" style="gap:14px"><span><span class="badge b-green">신규</span> ' + c("new") + '건</span><span><span class="badge b-sky">변경</span> ' + c("changed") + '건</span>' + (c("link") ? '<span><span class="badge b-sky">연결</span> ' + c("link") + '건</span>' : "") + '<span><span class="badge b-gray">동일</span> ' + c("same") + '건</span><span><span class="badge b-red">오류</span> ' + c("error") + "건</span></span></div>" + giftImportSummary(st) +
+  return h + '<div class="card form" style="margin-top:12px"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>' + esc(st.name) + " · " + st.items.length + '줄</b><span class="row" style="gap:14px"><span><span class="badge b-green">신규</span> ' + c("new") + '건</span><span><span class="badge b-sky">변경</span> ' + c("changed") + '건</span>' + (c("link") ? '<span><span class="badge b-sky">연결</span> ' + c("link") + '건</span>' : "") + '<span><span class="badge b-gray">동일</span> ' + c("same") + '건</span><span><span class="badge b-red">오류</span> ' + c("error") + "건</span></span></div>" + giftImportSummary(st) + giftDiagCard(st) +
     '<div class="tw" style="margin-top:10px"><table style="min-width:900px"><thead><tr><th>구분</th><th class="l">줄</th><th class="l">고객</th><th class="l">사유</th><th class="n">환수 필요</th><th class="n">미환수</th><th class="l">내용</th></tr></thead><tbody>' +
     st.items.slice(0, 400).map(i => "<tr><td>" + kindBadge(i) + '</td><td class="l muted">' + i.line + '</td><td class="l">' + (i.fields ? "<b>" + esc(i.fields.name_mask) + '</b> <span class="muted small">' + esc(i.fields.phone_mask) + "</span>" : '<span class="muted">…' + esc(i.id.slice(-6)) + "</span>") + '</td><td class="l">' + (i.fields ? esc(i.fields.reason) : "") + '</td><td class="n">' + (i.fields ? fmt(i.fields.need) : "") + '</td><td class="n">' + (i.fields ? fmt(i.fields.unrec) : "") + '</td><td class="l small">' + (i.error ? '<span class="red">' + esc(i.error) + "</span>" : (i.kind === "link" ? '<b>수기 등록 건과 연결</b> ' : "") + (i.kind === "changed" || i.kind === "link" ? i.changes.map(x => esc(x.label) + " " + esc(x.from) + " → <b>" + esc(x.to) + "</b>").join(" · ") : "") + (i.kind === "changed" && giftAdjOf(i.id) > 0 ? ' <span class="warn">앱에서 입금 기록으로 줄인 ' + won(giftAdjOf(i.id)) + '이 있어요 · 이 파일 값으로 맞춰져요</span>' : "") + (i.warns.length ? ' <span class="warn">' + esc(i.warns.join(" · ")) + "</span>" : "")) + "</td></tr>").join("") + "</tbody></table></div>" + (st.items.length > 400 ? '<p class="muted small">앞의 400줄만 표시했어요. 나머지 ' + (st.items.length - 400) + "줄도 같은 규칙으로 모두 등록돼요.</p>" : "") +
     giftUnknownNote(st) + '<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn-line" data-act="giftimportcancel">취소</button><button class="btn-main" style="height:46px" data-act="giftimportok"' + (ok ? "" : " disabled") + ">" + (ok ? "신규 " + c("new") + "건 추가 · " + c("changed") + "건 갱신" + (c("link") ? " · " + c("link") + "건 연결" : "") + " 저장" : "저장할 변경이 없어요") + "</button></div></div>";
 }
+const giftColLetter = j => { if (j == null || j < 0) return ""; let n = j + 1, s = ""; while (n > 0){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+/* 머리글 줄 찾기: 처음 15줄 중 필수 열 이름이 가장 많이 맞는 줄 (제목 줄이 위에 있어도 읽어요) */
+function giftFindHeader(rows){
+  let hr = 0, score = -1; const lim = Math.min(rows.length, 15);
+  for (let i = 0; i < lim; i++){ const h = (rows[i] || []).map(gnorm), s = GIFT_REQ.filter(k => h.some(x => GIFT_COLS[k].includes(x))).length; if (s > score){ score = s; hr = i; } }
+  return { row: hr, score };
+}
+/* 엑셀 칸의 원래 숫자·날짜(서식 없는 값)를 우선: 금액이 '₩840,000'·'(840,000)'·'8.4E+05'처럼 보이거나 날짜가 '3/4/25'처럼 월/일이 헷갈리게 보여도 정확히 읽어요 */
+function giftMergeRaw(rows, raw){
+  if (!rows.length || !raw || !raw.length) return rows;
+  const head = rows[0].map(gnorm), pos = k => head.findIndex(h => GIFT_COLS[k].includes(h));
+  const numK = ["total", "adjust", "need", "unrec", "paid", "pamt", "waive"].map(pos).filter(j => j >= 0), dateK = ["open", "occur", "pdate", "ptime"].map(pos).filter(j => j >= 0);
+  for (let i = 1; i < rows.length && i < raw.length; i++){ const r = rows[i], w = raw[i] || [];
+    numK.forEach(j => { const v = w[j]; if (typeof v === "number" && isFinite(v)) r[j] = String(v); });
+    dateK.forEach(j => { const v = w[j]; if (typeof v === "number" && v >= 20000 && v <= 80000) r[j] = String(v); }); }
+  return rows;
+}
+function giftPickSheet(wb, XL){
+  const names = wb.SheetNames || []; let best = null;
+  names.forEach(nm => { const ws = wb.Sheets[nm]; if (!ws) return; const rows = XL.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", dateNF: "yyyy-mm-dd" }), h = giftFindHeader(rows); if (!best || h.score > best.score) best = { name: nm, ws, rows, hr: h.row, score: h.score }; });
+  if (!best) return { name: "", rows: [], hr: 0, total: 0, sheets: names };
+  const rows = best.rows.slice(best.hr); rows.__off = best.hr;
+  let raw = []; try { raw = XL.utils.sheet_to_json(best.ws, { header: 1, raw: true, defval: "" }).slice(best.hr); } catch (e) { raw = []; }
+  giftMergeRaw(rows, raw);
+  return { name: best.name, rows, hr: best.hr, total: best.rows.length, sheets: names };
+}
+function giftBuildDiag(file, info, r){
+  const idx = r.idx || {}, head = r.head || [], keys = ["id", "status", "name", "svc", "phone", "open", "team", "agent", "occur", "reason", "total", "adjust", "need", "unrec", "paid", "pdate", "pamt"];
+  return { file: file.name, size: file.size || 0, sheet: info.sheet, sheets: info.sheets || [], headerRow: (info.hr || 0) + 1, rowsTotal: info.total || 0, customers: r.total || 0, payLines: r.payLines || 0, errors: r.errors || [], missing: r.missing || [],
+    cols: keys.map(k => ({ key: k, label: GIFT_LABEL[k] || ({ paid: "입금액(합)", pdate: "입금내역-입금일", pamt: "입금내역-입금액" })[k] || k, required: GIFT_REQ.includes(k), found: idx[k] != null, letter: giftColLetter(idx[k]), header: idx[k] != null ? String(head[idx[k]] == null ? "" : head[idx[k]]).trim() : "" })),
+    bad: (r.items || []).filter(i => i.kind === "error").slice(0, 20).map(i => ({ line: i.line, text: i.error, detail: i.detail || [] })), badCount: (r.items || []).filter(i => i.kind === "error").length, warnCount: (r.items || []).filter(i => i.warns && i.warns.length).length };
+}
+function giftDiagText(d){
+  if (!d) return "";
+  const L = ["[고객 환수 파일 읽기 진단]", "파일: " + d.file + " (" + Math.round(d.size / 1024) + "KB)", "시트: " + (d.sheet || "-") + " / 전체 시트: " + (d.sheets || []).join(" | "), "머리글 줄: " + d.headerRow + "번째 · 전체 " + d.rowsTotal + "줄 · 읽은 고객 " + d.customers + "명 · 입금 줄 " + d.payLines, "읽기 오류 " + d.badCount + "줄 · 경고가 있는 줄 " + d.warnCount + "줄"];
+  if (d.errors.length) L.push("파일 오류: " + d.errors.join(" "));
+  L.push("열 찾기:"); d.cols.forEach(c => L.push("  " + (c.found ? "O " : (c.required ? "X " : "- ")) + c.label + (c.found ? " → " + c.letter + "열 '" + c.header + "'" : (c.required ? " (필수인데 못 찾음)" : " (없음)"))));
+  if (d.bad.length){ L.push("읽지 못한 줄(최대 20):"); d.bad.forEach(b => L.push("  " + b.line + "번째 줄: " + (b.detail.length ? b.detail.map(x => x.label + " " + x.col + "열('" + x.header + "') 읽은 값=" + (x.raw === "" ? "빈 칸" : "\"" + x.raw.slice(0, 30) + "\"")).join(" / ") : b.text))); }
+  return L.join("\n");
+}
 async function giftHandleFile(file){
   if (!file) return;
   try {
-    let rows;
-    if (/\.csv$/i.test(file.name)) rows = parseCSV(await readTextSmart(file));
-    else { if (!window.XLSX){ S.giftStaged = { name: file.name, error: "엑셀 라이브러리를 불러오지 못했어요." }; renderTab(); return; } const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "", dateNF: "yyyy-mm-dd" }); }
-    const r = giftParse(rows); S.giftStaged = r.errors.length && !r.items.length ? { name: file.name, error: r.errors.join(" ") } : { name: file.name, items: r.items, rows };
+    let rows, info = { sheets: [], sheet: "", hr: 0, total: 0 };
+    if (/\.csv$/i.test(file.name)){ const all = parseCSV(await readTextSmart(file)), h = giftFindHeader(all); rows = all.slice(h.row); rows.__off = h.row; info = { sheets: [], sheet: "CSV", hr: h.row, total: all.length }; }
+    else { if (!window.XLSX){ S.giftStaged = { name: file.name, error: "엑셀 라이브러리를 불러오지 못했어요." }; renderTab(); return; } const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }), pk = giftPickSheet(wb, XLSX); rows = pk.rows; info = { sheets: pk.sheets, sheet: pk.name, hr: pk.hr, total: pk.total }; }
+    const r = giftParse(rows); S.giftDiag = giftBuildDiag(file, info, r);
+    S.giftStaged = r.errors.length && !r.items.length ? { name: file.name, error: r.errors.join(" "), diag: S.giftDiag } : { name: file.name, items: r.items, rows, diag: S.giftDiag };
   } catch (e) { S.giftStaged = { name: file.name, error: e.message || "파일을 읽지 못했어요." }; }
   S.giftTab = "import"; S.giftId = ""; renderTab();
+}
+function giftDiagCard(st){
+  const d = st && st.diag; if (!d) return "";
+  const bad = d.badCount > 0 || d.missing.length > 0 || (d.errors && d.errors.length > 0);
+  return '<details class="gdiag" style="margin-top:10px"' + (bad ? " open" : "") + '><summary class="lnk" style="font-weight:700">' + (bad ? '<span class="red">파일 읽기 진단 — 읽지 못한 부분이 있어요</span>' : "파일 읽기 진단") + '</summary><div class="muted small" style="margin:6px 0">시트 <b>' + esc(d.sheet || "-") + "</b>" + ((d.sheets || []).length > 1 ? " (전체 " + d.sheets.length + "개 중)" : "") + " · 머리글 <b>" + d.headerRow + "번째 줄</b> · 전체 " + fmt(d.rowsTotal) + "줄 · 읽은 고객 <b>" + fmt(d.customers) + "명</b> · 입금 줄 " + fmt(d.payLines) + "</div>" +
+    '<div class="tw"><table style="min-width:560px"><thead><tr><th class="l">열 이름</th><th class="l">찾은 위치</th><th class="l">파일의 머리글</th></tr></thead><tbody>' + d.cols.map(c => "<tr><td class=\"l\">" + esc(c.label) + (c.required ? ' <span class="muted small">필수</span>' : "") + "</td><td class=\"l\">" + (c.found ? '<span class="badge b-green">' + esc(c.letter) + "열</span>" : (c.required ? '<span class="badge b-red">못 찾음</span>' : '<span class="muted">없음</span>')) + '</td><td class="l small">' + esc(c.header) + "</td></tr>").join("") + "</tbody></table></div>" +
+    (d.bad.length ? '<div class="muted small" style="margin:8px 0 4px">읽지 못한 줄 (최대 20줄)</div><div class="tw"><table style="min-width:560px"><thead><tr><th class="l">엑셀 줄</th><th class="l">칸 · 읽은 값</th></tr></thead><tbody>' + d.bad.map(b => '<tr><td class="l">' + b.line + '번째</td><td class="l small">' + (b.detail.length ? b.detail.map(x => "<b>" + esc(x.label) + "</b> " + esc(x.col) + "열 '" + esc(x.header) + "' → 읽은 값 " + (x.raw === "" ? '<span class="red">빈 칸</span>' : '<span class="red">"' + esc(x.raw.slice(0, 30)) + '"</span>')).join("<br>") : esc(b.text)) + "</td></tr>").join("") + "</tbody></table></div>" : "") +
+    '<div class="row" style="margin-top:8px"><button class="btn-line btn-small" data-act="giftdiagcopy">진단 내용 복사</button><span class="muted small">복사해서 채팅에 붙여넣으면 정확한 원인을 바로 확인할 수 있어요 (이름·연락처는 들어 있지 않아요)</span></div></details>';
 }
 /* ---------- 건 상세 ---------- */
 function giftDetailBase(g){
@@ -3931,20 +3982,21 @@ async function v22Act(a, el){
     case "giftfstatus": S.giftLimit = 300; S.giftF.status = d.v; renderTab(); return true;
     case "giftchip": S.giftF.chip = S.giftF.chip === d.v ? "" : d.v; renderTab(); return true;
     case "giftimportcancel": S.giftStaged = null; renderTab(); return true;
+    case "giftdiagcopy": { const t = giftDiagText(S.giftDiag); try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(t); else throw new Error("no clipboard"); toast("진단 내용을 복사했어요. 채팅에 붙여넣어 주세요."); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast("진단 내용을 복사했어요. 채팅에 붙여넣어 주세요."); } catch (e2) { toast("복사하지 못했어요. 진단 내용을 직접 선택해서 복사해 주세요.", true); } ta.remove(); } return true; }
     case "giftimportok": {
       const st = S.giftStaged; if (!st || !st.items) return true; const items = st.items.filter(i => i.kind !== "error" && i.kind !== "same");
       let r; try { r = await API.giftImport(items, { webMissing: FEAT.webmiss && S.giftWm }); } catch (e) { S.giftStaged = null; try { await reload(); } catch (e2) { /* 아래 안내 */ } renderTab(); toast(/duplicate key|23505|_pkey/i.test(String(e.message)) ? "같은 고객 번호가 서버에 이미 있어서 일부를 저장하지 못했어요. 화면을 서버 기준으로 새로 불러왔으니 같은 파일을 한 번 더 올려 주세요. 이미 저장된 고객은 건너뛰고 나머지를 이어서 저장해요." : "가져오기를 끝내지 못했어요: " + e.message + " (일부는 저장됐을 수 있어요. 같은 파일을 다시 올리면 이어서 저장해요.)", true); return true; }
-      S.giftStaged = null; S.giftTab = "list"; await reload(); renderTab(); const piiN = items.filter(i => i.kind !== "link" && i.fields && i.fields.name_full).length; toast("신규 " + r.add + "건을 추가하고 " + r.upd + "건을 갱신했어요." + (S.mode === "live" && piiN ? (S.caps && S.caps.pii ? " 환수중 고객 " + piiN + "명의 이름·연락처 원문을 보관했어요." : " ※ 서버 설정 17번이 없어서 이름·연락처 원문은 저장하지 못했어요.") : "") + (r.recovered ? " (서버에 이미 있던 " + r.recovered + "명은 갱신으로 처리했어요)" : "") + (r.link ? " (수기 등록 " + r.link + "건은 어드민 건과 연결했어요)" : "")); return true;
+      S.giftStaged = null; S.giftTab = "list"; await reloadGifts(); renderTab(); const piiN = items.filter(i => i.kind !== "link" && i.fields && i.fields.name_full).length; toast("신규 " + r.add + "건을 추가하고 " + r.upd + "건을 갱신했어요." + (S.mode === "live" && piiN ? (S.caps && S.caps.pii ? " 환수중 고객 " + piiN + "명의 이름·연락처 원문을 보관했어요." : " ※ 서버 설정 17번이 없어서 이름·연락처 원문은 저장하지 못했어요.") : "") + (r.recovered ? " (서버에 이미 있던 " + r.recovered + "명은 갱신으로 처리했어요)" : "") + (r.link ? " (수기 등록 " + r.link + "건은 어드민 건과 연결했어요)" : "")); return true;
     }
     case "giftlegal": {
       const g = S.gifts.find(x => x.id === S.giftId); if (!g) return true; const sel = $("#gst-" + d.s), val = sel ? sel.value : "";
       if (!val || val === g.legal[d.s]){ toast("바꿀 상태를 골라 주세요.", true); return true; }
-      await API.giftSetLegal(g.id, d.s, val, ($("#gmemo") && $("#gmemo").value || "").trim()); await reload(); renderTab(); toast("법적 단계를 바꾸고 이력에 기록했어요."); return true;
+      await API.giftSetLegal(g.id, d.s, val, ($("#gmemo") && $("#gmemo").value || "").trim()); await reloadGifts([g.id]); renderTab(); toast("법적 단계를 바꾸고 이력에 기록했어요."); return true;
     }
     case "giftcontact": {
       if (!can.giftNote()){ toast("연락 기록 권한이 없어요.", true); return true; }
       const g = S.gifts.find(x => x.id === S.giftId); if (!g) return true; const date = $("#gcdate").value; if (!date){ toast("날짜를 입력하세요.", true); return true; }
-      await API.giftAddContact(g.id, { date, method: $("#gcmethod").value, promise: $("#gcprom").value || "", memo: ($("#gcmemo").value || "").trim() }); await reload(); renderTab(); toast("연락 기록을 추가했어요."); return true;
+      await API.giftAddContact(g.id, { date, method: $("#gcmethod").value, promise: $("#gcprom").value || "", memo: ($("#gcmemo").value || "").trim() }); await reloadGifts([g.id]); renderTab(); toast("연락 기록을 추가했어요."); return true;
     }
     case "giftpay": { const g = S.gifts.find(x => x.id === S.giftId); if (!g) return true; await giftPaySubmit(g, $("#gpdate").value, Number($("#gpamt").value), ($("#gppayer").value || "").trim(), $("#gpcorp").value); return true; }
       case "giftpaydel": {
@@ -3955,7 +4007,7 @@ async function v22Act(a, el){
       const why = String(prompt("삭제 사유를 입력해 주세요. (예: 금액을 잘못 입력)") || "").trim(); if (!why){ toast("삭제 사유를 입력해야 삭제할 수 있어요.", true); return true; }
       await API.giftDeletePay(g.id, { id: p.id, i: pi, date: p.date, amount: p.amount, payer: p.payer, file: p.corp === GIFT_FILE_CORP });
       try { await API.giftAddContact(g.id, { date: todayISO(), method: "기타", memo: "입금 기록 삭제: " + p.date + " " + won(p.amount) + " · " + p.payer + " · 사유: " + why, promise: "" }); } catch (e) { /* 기록 남기기는 실패해도 삭제는 유지 */ }
-      await reload(); renderTab(); toast("입금 기록을 삭제하고 미환수 금액을 " + won(after) + "으로 되돌렸어요."); return true;
+      await reloadGifts([g.id]); renderTab(); toast("입금 기록을 삭제하고 미환수 금액을 " + won(after) + "으로 되돌렸어요."); return true;
     }
     case "giftruleadd": { const days = Number($("#grdays").value), rate = Number($("#grrate").value); if (!(days >= 1) || !(rate >= 0 && rate <= 100)){ toast("일수는 1 이상, 환수율은 0~100으로 입력하세요.", true); return true; } await API.saveGiftRule({ reason: $("#grreason").value, maxDays: days, rate }); await reload(); renderTab(); toast("규칙을 추가했어요."); return true; }
     case "giftruledel": await API.deleteGiftRule(Number(d.id)); await reload(); renderTab(); toast("규칙을 삭제했어요."); return true;
@@ -4226,7 +4278,7 @@ async function v26Act(a, el){
       S.gmEdit = ""; closeModal(); S.giftTab = "list"; S.giftId = id; await reload(); renderTab(); toast(edit ? "고객 정보를 수정했어요." : "고객을 추가했어요. 연락·입금 기록은 이어서 남기세요."); return true;
     }
     case "giftdel": { const g = S.gifts.find(x => x.id === d.id); if (!g) return true; openModal('<h3>이 건을 삭제할까요?</h3><p class="muted small">' + esc(g.name_mask) + " · " + esc(g.svc_no) + '<br>직접 입력한 건만 삭제할 수 있어요. 연락·입금·법적 단계 기록도 함께 사라지고 되돌릴 수 없어요.</p><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn-line" data-act="modalcancel">취소</button><button class="btn-line btn-danger" data-act="giftdelok" data-id="' + esc(g.id) + '">삭제</button></div>'); return true; }
-    case "giftdelok": await API.giftDelete(d.id); closeModal(); S.giftId = ""; await reload(); renderTab(); toast("삭제했어요."); return true;
+    case "giftdelok": await API.giftDelete(d.id); closeModal(); S.giftId = ""; await reloadGifts([d.id]); renderTab(); toast("삭제했어요."); return true;
   }
   return false;
 }
@@ -4488,7 +4540,7 @@ makeLiveAPI = function(){
     const caps = { completed: true, cal: true, retention: false, nwlogin: false, alerts: false, dun: false, plans: false, autodel: false, webmiss: false, legalcost: false, deposits: false, giftclaw: false };
     const [co, fl, cp, ag, gr, gf] = await Promise.all([fetchOptional("legal_costs"), fetchOptional("statement_flags", "partner"), fetchOptional("corps", "name"), fetchOptional("agents"), fetchOptional("gift_rules"), fetchOptional("gifts")]);
     caps.legalcost = co.ok; caps.webmiss = fl.ok;
-    const pc = await S.sb.from("actions").select("payer").limit(1); caps.deposits = cp.ok && !pc.error;
+    const pc = await probeCol("actions", "payer"); caps.deposits = cp.ok && !pc.error;
     caps.giftclaw = ag.ok && gr.ok && gf.ok;
     d.caps = caps;
     d.costs = co.data.map(c => ({ id: c.id, partner: c.partner, item: c.item, amount: num(c.amount), paid_date: c.paid_date, vendor: c.vendor || "", settle_date: c.settle_date || "", memo: c.memo || "", dept: c.dept || "", by: c.created_by || "", created_at: c.created_at, deleted: !!c.deleted, del_reason: c.del_reason || "", del_by: c.del_by || "", edited_at: c.edited_at || "", edited_by: c.edited_by || "" }));
@@ -4732,15 +4784,15 @@ const makeLiveAPIv31 = makeLiveAPI;
 makeLiveAPI = function(){
   const base = makeLiveAPIv31(), baseLoad = base.load;
   base.load = async function(){
-    const d = await baseLoad(); const pr = await S.sb.from("members").select("works_email").limit(1), lg = await fetchOptional("nw_login_log");
-    d.caps.nwlogin = !pr.error && lg.ok; const ag = await S.sb.from("clawback_lines").select("agent").limit(1); d.caps.agents = !ag.error; const sv = await S.sb.from("clawback_lines").select("svc_no").limit(1); d.caps.svc = !sv.error; d.nwLog = lg.data.slice().sort((a, b) => b.id - a.id);
+    const d = await baseLoad(); const pr = await probeCol("members", "works_email"), lg = await fetchOptional("nw_login_log");
+    d.caps.nwlogin = !pr.error && lg.ok; const ag = await probeCol("clawback_lines", "agent"); d.caps.agents = !ag.error; const sv = await probeCol("clawback_lines", "svc_no"); d.caps.svc = !sv.error; d.nwLog = lg.data.slice().sort((a, b) => b.id - a.id);
     const nl = await fetchOptional("normal_lines"); d.normalLines = nl.ok ? nl.data : []; d.normalOK = nl.ok;
-    const cr = await fetchOptional("clawback_rules"); const gp = await S.sb.from("gift_proofs").select("id,gift_id,date,kind,memo,file_name,mime,size,by_email,dept,created_at").order("id", { ascending: false }); d.caps.proofs = !gp.error;
+    const cr = await fetchOptional("clawback_rules"); const gp = await proofsMeta(); d.caps.proofs = !gp.error;
     if (!gp.error && d.gifts && d.gifts.length){ const by = new Map(); gp.data.forEach(x => { if (!by.has(x.gift_id)) by.set(x.gift_id, []); by.get(x.gift_id).push({ id: x.id, date: x.date, kind: x.kind, memo: x.memo || "", name: x.file_name, mime: x.mime, size: x.size, by: x.by_email, dept: x.dept || "", at: String(x.created_at || "").slice(0, 10) }); }); d.gifts = d.gifts.map(g => Object.assign({}, g, { proofs: by.get(g.id) || [] })); }
     d.cRules = cr.ok ? cr.data.map(x => ({ id: x.id, kind: x.kind, carrier: x.carrier, reason: x.reason, keywords: x.keywords || "", maxDays: x.max_days == null ? null : x.max_days, rate: Number(x.rate) })) : []; d.caps.rules = cr.ok;
-    const ga = await S.sb.from("gifts").select("app_adj").limit(1); d.caps.giftadj = !ga.error;
-    const gt = await S.sb.from("gifts").select("tag,paid_file").limit(1); d.caps.gifttag = !gt.error; const gs = await S.sb.from("gifts").select("src_id").limit(1); d.caps.srcid = !gs.error; const gh = await S.sb.from("gifts").select("handler").limit(1); d.caps.handler = !gh.error;
-    const dc = await S.sb.from("app_docs").select("id,kind,key,data,by_email,dept,created_at").order("id", { ascending: true }); d.caps.docs = !dc.error;
+    const ga = await probeCol("gifts", "app_adj"); d.caps.giftadj = !ga.error;
+    const gt = await probeCol("gifts", "tag,paid_file"); d.caps.gifttag = !gt.error; const gs = await probeCol("gifts", "src_id"); d.caps.srcid = !gs.error; const gh = await probeCol("gifts", "handler"); d.caps.handler = !gh.error;
+    const dc = await docsFetch(); d.caps.docs = !dc.error;
     if (!dc.error){
       const by = k => dc.data.filter(x => x.kind === k), plain = x => Object.assign({ id: x.id }, x.data), files = by("dunfile");
       d.alertRules = by("alertrule").map(plain);
@@ -5084,7 +5136,7 @@ async function v49Act(a, el){
     if (a === "giftlgquick" || a === "giftlgset"){
       if (!can.legalEdit()){ toast("법적 단계 변경은 환수관리팀과 관리자만 할 수 있어요.", true); return true; }
       const g = S.gifts.find(x => x.id === d.id); if (!g) return true;
-      if (a === "giftlgquick"){ await API.giftSetLegal(g.id, "n1", "발송", "법률진행 등록(간편)"); await reload(); renderTab(); toast("내용증명 1차 발송으로 등록하고 이력에 기록했어요."); return true; }
+      if (a === "giftlgquick"){ await API.giftSetLegal(g.id, "n1", "발송", "법률진행 등록(간편)"); await reloadGifts([g.id]); renderTab(); toast("내용증명 1차 발송으로 등록하고 이력에 기록했어요."); return true; }
       const sel = $("#glg-" + d.s), v = sel ? sel.value : "";
       if (!v || v === (g.legal[d.s] || "선택안함")){ toast("바꿀 상태를 먼저 골라 주세요.", true); return true; }
       await API.giftSetLegal(g.id, d.s, v, (($("#glgmemo") || {}).value || "").trim()); await reload(); renderTab(); toast("법적 단계를 바꾸고 이력에 기록했어요."); return true;
@@ -5104,7 +5156,7 @@ async function v49Act(a, el){
         if (sz > 1200000){ toast(f.name + ": 줄여도 1.2MB가 넘어서 올릴 수 없어요.", true); continue; }
         await API.giftAddProof(g.id, { date, kind, memo, name: String(f.name || "이미지").slice(0, 120), mime: ((r.url.match(/^data:([^;]+);/) || [0, f.type])[1]) || "image/jpeg", size: sz, data: r.url }); n++;
       }
-      if (inp && n) inp.value = ""; if (n){ await reload(); renderTab(); toast(n + "장을 첨부했어요."); } return true;
+      if (inp && n) inp.value = ""; if (n){ await reloadGifts([g.id]); renderTab(); toast(n + "장을 첨부했어요."); } return true;
     }
     if (a === "giftproofview"){
       let p = null, g = null; for (const x of S.gifts){ const f = (x.proofs || []).find(y => String(y.id) === String(d.id)); if (f){ p = f; g = x; break; } }
@@ -5115,7 +5167,7 @@ async function v49Act(a, el){
     if (a === "giftproofdel"){
       if (S.role !== "admin"){ toast("증빙 삭제는 관리자만 할 수 있어요.", true); return true; }
       if (!confirm("이 증빙 이미지를 삭제할까요? 되돌릴 수 없어요.")) return true;
-      await API.giftDeleteProof(Number(d.id)); await reload(); renderTab(); toast("삭제했어요."); return true;
+      await API.giftDeleteProof(Number(d.id)); await reloadGifts(S.giftId ? [S.giftId] : null); renderTab(); toast("삭제했어요."); return true;
     }
   } catch (e) { toast(e.message, true); return true; }
   return true;
@@ -6390,7 +6442,7 @@ function vaultAfterRender(){
 }
 { const _rt = renderTab; renderTab = function(){ try { permGuard(); } catch (e) { /* 화면은 계속 */ } const r = _rt.apply(this, arguments); try { vaultAfterRender(); } catch (e) { /* 화면은 계속 */ } return r; }; }
 { const _vs = vaultSeed; vaultSeed = () => { if (S.mode === "demo") _vs(); }; const _cs = contractSeed; contractSeed = () => { if (S.mode === "demo") _cs(); }; }
-{ const _ml = makeLiveAPI; makeLiveAPI = function(){ const a = _ml.apply(this, arguments), ol = a.load; a.load = async function(){ const d = await ol.apply(this, arguments); VS.probeErr = ""; VS.allowed = false; let okT = false; try { const r = await S.sb.from("vault_partners").select("name").limit(1); okT = !r.error; if (r.error) VS.probeErr = r.error.message || "표를 읽지 못했어요"; } catch (e) { VS.probeErr = e.message || "표를 읽지 못했어요"; } d.caps = Object.assign({}, d.caps, { vault: okT }); if (okT){ try { const q = await S.sb.rpc("vault_ok"); VS.allowed = !q.error && q.data === true; if (q.error) VS.probeErr = q.error.message || "권한 확인 함수를 쓰지 못했어요"; } catch (e) { VS.allowed = false; VS.probeErr = e.message || "권한 확인 함수를 쓰지 못했어요"; } } return d; }; return a; }; }
+{ const _ml = makeLiveAPI; makeLiveAPI = function(){ const a = _ml.apply(this, arguments), ol = a.load; a.load = async function(){ const d = await ol.apply(this, arguments); VS.probeErr = ""; VS.allowed = false; let okT = false; try { const r = await probeCol("vault_partners", "name"); okT = !r.error; if (r.error) VS.probeErr = r.error.message || "표를 읽지 못했어요"; } catch (e) { VS.probeErr = e.message || "표를 읽지 못했어요"; } d.caps = Object.assign({}, d.caps, { vault: okT }); if (okT){ try { const q = await S.sb.rpc("vault_ok"); VS.allowed = !q.error && q.data === true; if (q.error) VS.probeErr = q.error.message || "권한 확인 함수를 쓰지 못했어요"; } catch (e) { VS.allowed = false; VS.probeErr = e.message || "권한 확인 함수를 쓰지 못했어요"; } } return d; }; return a; }; }
 function vaultDiagCard(){
   return '<div class="sec">거래처정보</div><div class="notice"><b>거래처정보 메뉴를 켜지 못했어요.</b> 서버에서 거래처정보 표를 읽지 못했거나 권한을 확인하지 못했어요. <b>SQL 20번(20_거래처정보.sql)을 실행</b>한 뒤 사이트에서 Ctrl+F5 하세요. 이미 실행했다면 아래 서버 응답을 알려 주세요.<div class="muted small" style="margin-top:6px">서버 응답: ' + esc(VS.probeErr || "(없음)") + "</div></div>";
 }
@@ -6503,7 +6555,7 @@ async function giftPaySubmit(g, date, amt, payer, corp){
   if (!payer || !corp){ toast("입금자명과 입금받은 법인을 모두 입력해야 해요.", true); return false; }
   if (can.action()) await API.giftAddPay(g.id, { date, amount: amt, payer, corp });
   else { if (amt > Number(g.unrec)){ toast("남은 환수금(" + won(g.unrec) + ")보다 큰 금액은 입력할 수 없어요.", true); return false; } try { await API.giftAddPayOwn(g.id, { date, amount: amt, payer, corp }); } catch (e) { toast(e.message, true); return false; } }
-  await reload(); renderTab(); { const g2 = S.gifts.find(x => x.id === g.id); toast("입금 기록을 추가했어요." + (g2 && !g2.manual ? (g2.status === "환수완료" ? " 미환수 금액이 0원이 되어 환수완료로 바뀌었어요." : " 미환수 금액이 " + won(g2.unrec) + "으로 줄었어요.") : "")); }
+  await reloadGifts([g.id]); renderTab(); { const g2 = S.gifts.find(x => x.id === g.id); toast("입금 기록을 추가했어요." + (g2 && !g2.manual ? (g2.status === "환수완료" ? " 미환수 금액이 0원이 되어 환수완료로 바뀌었어요." : " 미환수 금액이 " + won(g2.unrec) + "으로 줄었어요.") : "")); }
   return true;
 }
 function giftQpHtml(g){
@@ -6746,6 +6798,105 @@ function adminSetupCheck(){
   return '<div class="sec">고객 개인정보 설정 점검</div><div class="card form"><div class="tw"><table style="min-width:560px"><tbody>' + rows + "</tbody></table></div></div>";
 }
 { const _apl = adminPiiLog; adminPiiLog = () => { const a = _apl(); return a ? adminSetupCheck() + a : a; }; }
+
+/* =====================================================================
+   v117: 속도 개선 (저장·적용 뒤 지연)
+   - 서버에 '이 기능이 있는지' 묻는 확인 요청은 접속 중 한 번만 (기능은 접속 중에 바뀌지 않아요)
+   - 설정성 표(법인·영업자·환수율 규칙·독촉 문서)는 1분(독촉 문서는 5분) 동안 재사용하고, 이 앱에서 저장하면 바로 새로 받아요. 권한·계정 표는 항상 새로 받아요
+   - 불러올 표를 먼저 한꺼번에 요청하고, 큰 표(고객 3천 명 등)는 여러 쪽을 동시에 받아요
+   - 고객 관련 저장 뒤에는 바뀐 고객 한 명(과 그 고객의 입금·연락·증빙·법률·메모)만 다시 불러와요
+   ===================================================================== */
+const RL_STATIC = new Set(["corps", "agents", "gift_rules", "clawback_rules"]);   /* 권한·계정에 쓰이는 표(retention_settings · members)는 항상 새로 받아요 */
+const GIFT_TABLES = new Set(["gifts", "gift_legal", "gift_history", "gift_contacts", "gift_pays", "gift_pii", "gift_proofs", "memos"]);
+const GIFT_CHILD = new Set(["gift_legal", "gift_history", "gift_contacts", "gift_pays", "gift_pii", "gift_proofs"]);
+S._cache = {}; S._rl = null; S._scope = null; S._probe = {}; S.perf = S.perf || { reqs: 0 };
+const cacheKey = k => ((S.user && S.user.email) || "") + "|" + k;
+const dropCache = t => { Object.keys(S._cache).forEach(k => { if (k.indexOf("|" + t + "|") >= 0 || k.indexOf("|" + t + "*") >= 0) delete S._cache[k]; }); };
+async function pagedSelect(table, cols, orderCol, asc, apply){
+  const size = 1000, page = (from, sz) => { let q = S.sb.from(table).select(cols, from === 0 ? { count: "exact" } : undefined); if (apply) q = apply(q); return q.order(orderCol || "id", { ascending: asc !== false }).range(from, from + sz - 1); };
+  const first = await page(0, size); if (first.error) throw first.error;
+  let all = (first.data || []).slice(); const total = typeof first.count === "number" ? first.count : null;
+  if (total != null && total > all.length && all.length > 0){
+    const step = all.length, starts = []; for (let f = all.length; f < total; f += step) starts.push(f);      /* 서버가 한 번에 주는 행 수에 상한이 있으면 그 크기로 나눠서 동시에 받아요 */
+    const rest = await Promise.all(starts.map(f => page(f, step))); rest.forEach(r => { if (r.error) throw r.error; all = all.concat(r.data || []); });
+  } else if (total == null && all.length >= size){ let f = all.length; for (;;){ const r = await page(f, size); if (r.error) throw r.error; const n = (r.data || []).length; all = all.concat(r.data || []); if (n < size) break; f += n; } }
+  return all;
+}
+async function inChunks(table, col, ids, orderCol, extra){
+  const parts = []; for (let i = 0; i < ids.length; i += 100) parts.push(ids.slice(i, i + 100));
+  const res = await Promise.all(parts.map(async part => { let q = S.sb.from(table).select("*").in(col, part); if (extra) q = extra(q); if (orderCol !== null) q = q.order(orderCol || "id", { ascending: true }); const r = await q; if (r.error) throw r.error; return r.data || []; }));
+  return [].concat(...res);
+}
+fetchAll = function(table, orderCol){
+  const sc = S._scope, key = cacheKey((sc ? "S|" : "") + table + "|" + (orderCol || "id"));
+  if (S._rl && S._rl.has(key)) return S._rl.get(key).then(d => d.slice());
+  let p;
+  if (sc){
+    if (table === "gifts") p = sc.gids ? inChunks("gifts", "id", sc.gids, orderCol) : pagedSelect("gifts", "*", orderCol || "id", true);
+    else if (GIFT_CHILD.has(table)) p = sc.gids ? inChunks(table, "gift_id", sc.gids, orderCol) : pagedSelect(table, "*", orderCol || "id", true);
+    else if (table === "memos") p = sc.gids ? inChunks("memos", "key", sc.gids, null, q => q.eq("scope", "gift")) : pagedSelect("memos", "*", orderCol || "id", true);
+    else p = Promise.resolve([]);
+  } else {
+    const c = S._cache[key];
+    if (RL_STATIC.has(table) && c && Date.now() - c.t < 60000) p = Promise.resolve(c.data);
+    else { p = pagedSelect(table, "*", orderCol || "id", true); if (RL_STATIC.has(table)) p = p.then(d => { S._cache[key] = { t: Date.now(), data: d }; return d; }); }
+  }
+  p.catch(() => {}); if (S._rl) S._rl.set(key, p);
+  return p.then(d => d.slice());
+};
+async function probeCol(t, c){
+  if (S._scope) return { data: [], error: null };
+  const k = cacheKey(t + "|" + c), hit = S._probe[k]; if (hit) return hit;
+  const p = Promise.resolve(S.sb.from(t).select(c).limit(1)).then(r => r, e => ({ data: null, error: e || { message: "network" } }));
+  S._probe[k] = p; const r = await p; if (r.error && !r.error.code && !/column|does not exist|schema cache|relation/i.test(String(r.error.message || ""))) delete S._probe[k];   /* 네트워크 오류는 저장하지 않아요 */
+  return r;
+}
+async function proofsMeta(){
+  try { const sc = S._scope; const cols = "id,gift_id,date,kind,memo,file_name,mime,size,by_email,dept,created_at";
+    if (sc && sc.gids){ const rows = await inChunks("gift_proofs", "gift_id", sc.gids, null); return { data: rows.map(x => ({ id: x.id, gift_id: x.gift_id, date: x.date, kind: x.kind, memo: x.memo, file_name: x.file_name, mime: x.mime, size: x.size, by_email: x.by_email, dept: x.dept, created_at: x.created_at })).sort((a, b) => b.id - a.id), error: null }; }
+    const key = cacheKey("gift_proofs*"); if (!sc && S._rl && S._rl.has(key)) return S._rl.get(key);
+    const p = pagedSelect("gift_proofs", cols, "id", false).then(data => ({ data, error: null }), error => ({ data: null, error })); if (S._rl) S._rl.set(key, p); return await p;
+  } catch (e) { return { data: null, error: e }; }
+}
+async function docsFetch(){
+  if (S._scope) return { data: [], error: null };
+  const key = cacheKey("app_docs*"), c = S._cache[key]; if (c && Date.now() - c.t < 60000) return c.v;
+  if (S._rl && S._rl.has(key)) return S._rl.get(key);
+  const p = Promise.resolve(S.sb.from("app_docs").select("id,kind,key,data,by_email,dept,created_at").order("id", { ascending: true })).then(r => { if (!r.error) S._cache[key] = { t: Date.now(), v: r }; return r; }, e => ({ data: null, error: e })); if (S._rl) S._rl.set(key, p); return await p;
+}
+const scopedStub = () => { const r = { data: [], error: null, count: 0 }, o = new Proxy({}, { get: (_, k) => k === "then" ? (res, rej) => Promise.resolve(r).then(res, rej) : () => o }); return o; };
+function installSbHooks(){
+  const sb = S.sb; if (!sb || sb.__h) return; sb.__h = true;
+  const rf = sb.from.bind(sb), rr = sb.rpc ? sb.rpc.bind(sb) : null;
+  sb.from = name => { if (S._scope && !GIFT_TABLES.has(name)) return scopedStub(); const q = rf(name); ["insert", "update", "upsert", "delete"].forEach(m => { const o = q[m]; if (typeof o === "function") q[m] = function(){ dropCache(name); return o.apply(this, arguments); }; }); return q; };
+  if (rr) sb.rpc = (fn, args) => { if (S._scope) return Promise.resolve({ data: null, error: null }); if (fn === "member_set_works_email") dropCache("members"); return rr(fn, args); };
+  if (sb.functions && sb.functions.invoke){ const fi = sb.functions.invoke.bind(sb.functions); sb.functions.invoke = (...a) => { S._cache = {}; return fi(...a); }; }
+}
+/* 불러올 표를 먼저 한꺼번에 요청 (뒤이은 확인 요청들이 이미 받은 결과를 바로 써요) */
+const PREFETCH = [["statements"], ["clawback_lines"], ["actions"], ["members", "email"], ["tax_status", "partner"], ["tax_status_log"], ["legal_cases"], ["legal_events"], ["partner_notes"], ["legal_costs"], ["statement_flags", "partner"], ["corps", "name"], ["agents"], ["gift_rules"], ["gifts"], ["retention_settings", "key"], ["gift_pay_archive"], ["retention_log"], ["nw_login_log"], ["normal_lines"], ["clawback_rules"], ["memos"], ["gift_pii", "gift_id"], ["suit_cases"], ["gift_legal", "gift_id"], ["gift_history"], ["gift_contacts"], ["gift_pays"]];
+const PROBES = [('actions', 'payer'), ('clawback_lines', 'agent'), ('clawback_lines', 'phone_mask'), ('clawback_lines', 'svc_no'), ('gifts', 'app_adj'), ('gifts', 'handler'), ('gifts', 'src_id'), ('gifts', 'tag,paid_file'), ('legal_events', 'edited_at'), ('members', 'works_email'), ('vault_partners', 'name')];
+function prefetchLive(){
+  PREFETCH.forEach(([t, o]) => { try { fetchAll(t, o).catch(() => {}); } catch (_) { /* 무시 */ } });
+  if (S.role === "admin") { try { fetchAll("gift_pii_log").catch(() => {}); } catch (_) { /* 무시 */ } }
+  PROBES.forEach(([t, c]) => { probeCol(t, c); }); proofsMeta(); docsFetch();
+}
+function prefetchScoped(){ [["gifts"], ["gift_legal", "gift_id"], ["gift_history"], ["gift_contacts"], ["gift_pays"], ["gift_pii", "gift_id"], ["memos"]].forEach(([t, o]) => { try { fetchAll(t, o).catch(() => {}); } catch (_) { /* 무시 */ } }); proofsMeta(); }
+{ const _mlx = makeLiveAPI; makeLiveAPI = function(){ const a = _mlx.apply(this, arguments), olx = a.load;
+    a.load = async function(){ installSbHooks(); const own = !S._rl; if (own){ S._rl = new Map(); if (S._scope) prefetchScoped(); else prefetchLive(); } try { return await olx.apply(this, arguments); } finally { if (own) S._rl = null; } };
+    return a; }; }
+{ const _mly = makeLiveAPI; makeLiveAPI = function(){ const a = _mly.apply(this, arguments), oly = a.load;   /* 화면 상태를 건드리는 단계는 고객만 다시 불러올 때 건너뜀 */
+    a.load = async function(){ const keep = { al: VS.allowed, pe: VS.probeErr, pl: S.giftPiiLog, s23: S.sql23 }; try { return await oly.apply(this, arguments); } finally { if (S._scope){ VS.allowed = keep.al; VS.probeErr = keep.pe; S.giftPiiLog = keep.pl; S.sql23 = keep.s23; } } };
+    return a; }; }
+/* 고객만 다시 불러오기: ids 가 있으면 그 고객들만, 없으면 고객 관련 표 전체 */
+async function reloadGifts(ids){
+  if (S.mode !== "live") return reload();
+  installSbHooks(); const gids = ids && ids.length ? Array.from(new Set(ids.map(String))) : null; let d;
+  S._scope = { gids }; try { d = await API.load(); } finally { S._scope = null; }
+  const fresh = d.gifts || [];
+  if (gids){ const by = new Map(fresh.map(g => [g.id, g])), have = new Set(); S.gifts = S.gifts.filter(g => !gids.includes(g.id) || by.has(g.id)).map(g => { have.add(g.id); return by.get(g.id) || g; }); fresh.forEach(g => { if (!have.has(g.id)) S.gifts.push(g); });
+    S.memos = (S.memos || []).filter(m => !(m.scope === "gift" && gids.includes(String(m.key)))).concat((d.memos || []).filter(m => m.scope === "gift")); }
+  else { S.gifts = fresh; if (d.memos) S.memos = d.memos; }
+}
 
 boot();
 
