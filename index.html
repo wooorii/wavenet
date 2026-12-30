@@ -3760,10 +3760,10 @@ function giftParse(rows){
     if (bad.length){ it.error = "값을 읽지 못했어요: " + bad.map(k => { const nm = { total: "합계", adjust: "조정금액", need: "환수 필요 금액" }[k], rv = String(cell(r, k)).trim(); return nm + " (읽은 값: " + (rv === "" ? "빈 칸" : "\"" + rv.slice(0, 24) + "\"") + ")"; }).join(", "); it.detail = bad.map(k => ({ key: k, label: GIFT_LABEL[k] || k, col: giftColLetter(idx[k]), header: String(rows[0][idx[k]] == null ? "" : rows[0][idx[k]]).trim(), raw: String(cell(r, k)) })); it.kind = "error"; out.items.push(it); return; }
     /* 입금내역: 이 줄 + 이어지는 줄 */
     const pf = num(cell(r, "paid")); f.paid_file = isNaN(pf) ? 0 : pf;
-    f.name_full = status === "환수중" ? rawName : ""; f.phone_full = status === "환수중" ? cell(r, "phone") : "";
+    f.name_full = status === "환수중" ? rawName.slice(0, 100) : ""; f.phone_full = status === "환수중" ? cell(r, "phone").slice(0, 40) : "";
     { const sid = String(cell(r, "id")).replace(/["'\s]/g, ""); f.src_id = /^\d{5,25}$/.test(sid) ? sid : ""; if (!f.src_id) it.warns.push(sid === "" ? "고객 ID(맨 앞 열)가 비어 있어요" : "고객 ID(맨 앞 열)를 숫자로 읽지 못했어요 (읽은 값: \"" + sid.slice(0, 24) + "\")"); }
-    [r].concat(gr.extra).forEach(x => { const a = num(cell(x, "pamt")); if (isNaN(a) || a <= 0) return; const d = date(cell(x, "pdate")) || date(cell(x, "ptime")); it.pays.push({ date: d || f.occur_date || todayISO(), amount: a, payer: cell(x, "ptext").slice(0, 60), corp: GIFT_FILE_CORP, nodate: !d }); });
-    out.payLines += it.pays.length;
+    let emptyPayer = 0; [r].concat(gr.extra).forEach(x => { const a = num(cell(x, "pamt")); if (isNaN(a) || a <= 0) return; const d = date(cell(x, "pdate")) || date(cell(x, "ptime")); const py = cell(x, "ptext"); if (!py) emptyPayer++; it.pays.push({ date: d || f.occur_date || todayISO(), amount: a, payer: (py || "(표시내용 없음)").slice(0, 40), corp: GIFT_FILE_CORP, nodate: !d }); });
+    if (emptyPayer) it.warns.push("입금 " + emptyPayer + "건의 입금자명(통장 표시내용)이 비어 있어 '(표시내용 없음)'으로 저장해요"); out.payLines += it.pays.length;
     /* 미환수 금액: 파일 값이 있으면 그 값, 비어 있으면 환수 필요 금액 − 입금액(합) */
     const fu = num(cell(r, "unrec")), calc = f.need - f.paid_file, wv = num(cell(r, "waive")); it.calc = false;
     const hasPaid = idx.paid != null;
@@ -3985,7 +3985,7 @@ async function v22Act(a, el){
     case "giftdiagcopy": { const t = giftDiagText(S.giftDiag); try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(t); else throw new Error("no clipboard"); toast("진단 내용을 복사했어요. 채팅에 붙여넣어 주세요."); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast("진단 내용을 복사했어요. 채팅에 붙여넣어 주세요."); } catch (e2) { toast("복사하지 못했어요. 진단 내용을 직접 선택해서 복사해 주세요.", true); } ta.remove(); } return true; }
     case "giftimportok": {
       const st = S.giftStaged; if (!st || !st.items) return true; const items = st.items.filter(i => i.kind !== "error" && i.kind !== "same");
-      let r; try { r = await API.giftImport(items, { webMissing: FEAT.webmiss && S.giftWm }); } catch (e) { S.giftStaged = null; try { await reload(); } catch (e2) { /* 아래 안내 */ } renderTab(); toast(/duplicate key|23505|_pkey/i.test(String(e.message)) ? "같은 고객 번호가 서버에 이미 있어서 일부를 저장하지 못했어요. 화면을 서버 기준으로 새로 불러왔으니 같은 파일을 한 번 더 올려 주세요. 이미 저장된 고객은 건너뛰고 나머지를 이어서 저장해요." : "가져오기를 끝내지 못했어요: " + e.message + " (일부는 저장됐을 수 있어요. 같은 파일을 다시 올리면 이어서 저장해요.)", true); return true; }
+      let r; try { r = await API.giftImport(items, { webMissing: FEAT.webmiss && S.giftWm }); } catch (e) { S.giftStaged = null; try { await reload(); } catch (e2) { /* 아래 안내 */ } renderTab(); toast(giftImportErrText(e) || (/duplicate key|23505|_pkey/i.test(String(e.message)) ? "같은 고객 번호가 서버에 이미 있어서 일부를 저장하지 못했어요. 화면을 서버 기준으로 새로 불러왔으니 같은 파일을 한 번 더 올려 주세요. 이미 저장된 고객은 건너뛰고 나머지를 이어서 저장해요." : "가져오기를 끝내지 못했어요: " + e.message + " (일부는 저장됐을 수 있어요. 같은 파일을 다시 올리면 이어서 저장해요.)"), true); return true; }
       S.giftStaged = null; S.giftTab = "list"; await reloadGifts(); renderTab(); const piiN = items.filter(i => i.kind !== "link" && i.fields && i.fields.name_full).length; toast("신규 " + r.add + "건을 추가하고 " + r.upd + "건을 갱신했어요." + (S.mode === "live" && piiN ? (S.caps && S.caps.pii ? " 환수중 고객 " + piiN + "명의 이름·연락처 원문을 보관했어요." : " ※ 서버 설정 17번이 없어서 이름·연락처 원문은 저장하지 못했어요.") : "") + (r.recovered ? " (서버에 이미 있던 " + r.recovered + "명은 갱신으로 처리했어요)" : "") + (r.link ? " (수기 등록 " + r.link + "건은 어드민 건과 연결했어요)" : "")); return true;
     }
     case "giftlegal": {
@@ -4607,7 +4607,7 @@ makeLiveAPI = function(){
     for (const part of chunk(legal, 200)) ok(await tbl("gift_legal").insert(part));
     /* 입금내역: 새 고객은 모두, 이미 있는 고객은 파일 입금내역이 달라진 경우만 다시 넣음 */
     const payRows = [], payDel = [];
-    for (const it of items){ if (it.kind === "link" || !it.pays) continue; const ex = S.gifts.find(g => g.id === it.id) || onServer.get(it.id); if (ex && !it.paysChanged) continue; if (ex) payDel.push(it.id); it.pays.forEach(p => payRows.push({ gift_id: it.id, date: p.date, amount: p.amount, payer: p.payer || "", corp: p.corp, dept: "파일" })); }
+    for (const it of items){ if (it.kind === "link" || !it.pays) continue; const ex = S.gifts.find(g => g.id === it.id) || onServer.get(it.id); if (ex && !it.paysChanged) continue; if (ex) payDel.push(it.id); it.pays.forEach(p => payRows.push({ gift_id: it.id, date: p.date, amount: p.amount, payer: String(p.payer || "(표시내용 없음)").slice(0, 40), corp: p.corp, dept: "파일" })); }
     for (const part of chunk(payDel, 100)){ const r = await tbl("gift_pays").delete().in("gift_id", part).eq("corp", GIFT_FILE_CORP).select(); if (r.error) throw new Error("기존 파일 입금내역을 지우지 못했어요: " + r.error.message); }
     for (const part of chunk(payRows, 300)) ok(await tbl("gift_pays").insert(part));
     return { add, upd, same, link, recovered, pays: payRows.length };
@@ -6896,6 +6896,13 @@ async function reloadGifts(ids){
   if (gids){ const by = new Map(fresh.map(g => [g.id, g])), have = new Set(); S.gifts = S.gifts.filter(g => !gids.includes(g.id) || by.has(g.id)).map(g => { have.add(g.id); return by.get(g.id) || g; }); fresh.forEach(g => { if (!have.has(g.id)) S.gifts.push(g); });
     S.memos = (S.memos || []).filter(m => !(m.scope === "gift" && gids.includes(String(m.key)))).concat((d.memos || []).filter(m => m.scope === "gift")); }
   else { S.gifts = fresh; if (d.memos) S.memos = d.memos; }
+}
+
+/* 서버 규칙(check 제약)에 걸렸을 때 어떤 값이 문제인지 쉬운 말로 */
+const GIFT_CHECK_TEXT = { gift_pays_payer_check: "입금내역의 입금자명(통장 표시내용)이 비었거나 40자를 넘어요", gift_pays_amount_check: "입금내역의 금액이 0 이하예요", gift_pays_corp_check: "입금내역의 입금받은 법인이 비었거나 40자를 넘어요", gifts_id_check: "고객 ID 글자 수가 4~40자를 벗어나요", gifts_status_check: "상태 값이 환수중·환수완료·환수비대상·환수포기가 아니에요", gift_pii_name_full_check: "원문 이름이 비었거나 100자를 넘어요", gift_pii_phone_full_check: "원문 연락처가 40자를 넘어요" };
+function giftImportErrText(e){
+  const m = String((e && e.message) || "").match(/violates check constraint "([\w]+)"/); if (!m) return "";
+  return "서버 규칙에 맞지 않는 값이 있어서 저장하지 못했어요: " + (GIFT_CHECK_TEXT[m[1]] || ("규칙 " + m[1])) + ". (일부는 저장됐을 수 있어요. 값을 바로잡은 파일을 다시 올리면 이어서 저장해요.)";
 }
 
 boot();
